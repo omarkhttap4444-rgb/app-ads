@@ -280,13 +280,26 @@ export function analyzeListingTrust(input: {
     positiveSignals.push('المواصفات الفنية مكتملة');
   }
   if (hasExtraSpecs) score += 3;
-  if (descLen >= 40) score += 5;
+  if (descLen >= 60) score += 5;
 
   if (input.imagesCount >= 2 && hasSpecs) {
     detailsStatus = 'passed';
     detailsSummary = `${input.imagesCount} صور + مواصفات`;
   } else if (hasSpecs) {
     detailsSummary = 'مواصفات مكتملة';
+  }
+
+  if (descLen < 60) {
+    score -= 6;
+    detailsStatus = 'warning';
+    detailsSummary = 'وصف ضعيف';
+    warnings.push({
+      code: 'WEAK_DESCRIPTION',
+      severity: 'medium',
+      title: 'وصف المنتج ضعيف',
+      message:
+        'وصف الإعلان أقل من 60 حرفاً ولا يوضح تفاصيل كافية عن حالة الجهاز؛ يُنصح بالاستفسار من البائع عن الحالة والضمان والملحقات قبل الشراء.',
+    });
   }
 
   const textToScan = normalizeArabicText(`${input.title} ${input.description ?? ''}`);
