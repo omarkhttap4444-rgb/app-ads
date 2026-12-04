@@ -151,6 +151,17 @@ export default function ProductCard({
     isTruthy(specs.seller_is_store) ||
     isTruthy(specs.enable_cart);
   const isCart = isTruthy(specs.enable_cart);
+  const aiAudit =
+    specs._ai_image_audit && typeof specs._ai_image_audit === 'object'
+      ? (specs._ai_image_audit as Record<string, unknown>)
+      : null;
+  const isAiVerified =
+    !product.is_sold &&
+    aiAudit !== null &&
+    String(aiAudit.verdict ?? '').trim().toLowerCase() === 'verified' &&
+    aiAudit.matches_listing !== false &&
+    aiAudit.visible_damage !== true &&
+    (isStore || aiAudit.is_stock_or_screenshot !== true);
 
   const price = Number(product.price ?? 0);
   const oldPrice = parsePositiveNumber(specs.old_price ?? specs.original_price);
@@ -238,6 +249,12 @@ export default function ProductCard({
         {dealAssessment?.tier === 'hot_deal' && (
           <span className="inline-flex items-center gap-0.5 rounded-lg bg-gradient-to-l from-[#059669] to-[#10b981] px-2 py-0.5 text-[9.5px] font-black text-white shadow-sm">
             🔥 لقطة -{dealAssessment.savingsPercent}%
+          </span>
+        )}
+        {isAiVerified && (
+          <span className="inline-flex items-center gap-1 rounded-lg border border-white/30 bg-gradient-to-l from-[#047857] to-[#10b981] px-2 py-0.5 text-[9px] font-black text-white shadow-sm backdrop-blur-sm">
+            <ShieldCheck className="h-2.5 w-2.5 shrink-0" />
+            موثّق AI
           </span>
         )}
       </div>
