@@ -64,7 +64,7 @@ export default function HomeHotDealsSection({
         </div>
 
         <Link
-          href={isSaudi ? '/mobiles?country=SA&sort=hot_deals' : '/mobiles?sort=hot_deals'}
+          href={isSaudi ? '/mobiles?country=SA&sort=price_asc' : '/mobiles?sort=price_asc'}
           className="flex shrink-0 items-center gap-1 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-black text-white backdrop-blur-md transition hover:bg-white/25"
         >
           عرض الكل ({deals.length})
