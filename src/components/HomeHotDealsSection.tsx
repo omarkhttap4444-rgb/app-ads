@@ -25,16 +25,16 @@ export default function HomeHotDealsSection({
   return (
     <section
       aria-label="لقطات اليوم"
-      className="relative mt-7 overflow-hidden rounded-[28px] border border-emerald-300/65 bg-gradient-to-bl from-[#ecfdf5] via-[#f6fcf9] to-[#fffdf4] p-4 shadow-[0_18px_40px_-22px_rgba(5,150,105,0.22)] dark:border-emerald-400/30 dark:from-[#071a12] dark:via-[#0d271c] dark:to-[#091813] dark:shadow-[0_22px_48px_-24px_rgba(5,150,105,0.48)] md:p-6"
+      className="relative mt-7 overflow-hidden rounded-[28px] border border-emerald-400/45 bg-gradient-to-bl from-[#064e3b] via-[#047857] to-[#065f46] p-4 shadow-[0_22px_48px_-22px_rgba(4,120,87,0.45)] dark:border-emerald-400/35 dark:from-[#042b20] dark:via-[#064e3b] dark:to-[#03231a] dark:shadow-[0_22px_48px_-24px_rgba(5,150,105,0.48)] md:p-6"
     >
       {/* Ambient Luxury Glow Orbs */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-500/15 blur-3xl dark:bg-emerald-500/25"
+        className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-400/20 blur-3xl dark:bg-emerald-500/25"
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-16 -left-10 h-52 w-52 rounded-full bg-amber-500/15 blur-3xl dark:bg-amber-500/20"
+        className="pointer-events-none absolute -bottom-16 -left-10 h-52 w-52 rounded-full bg-amber-400/20 blur-3xl dark:bg-amber-500/20"
       />
 
       {/* Editorial Header */}
@@ -45,19 +45,19 @@ export default function HomeHotDealsSection({
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-black text-[#064e3b] dark:text-white md:text-xl">
+              <h2 className="text-base font-black text-white md:text-xl">
                 لقطات اليوم
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-l from-emerald-600 to-emerald-500 px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
                 <ShieldCheck className="h-3 w-3 text-amber-200" />
                 مفحوصة بدرع الأمان
               </span>
-              <span className="hidden items-center gap-1 rounded-full border border-emerald-600/25 bg-white/80 px-2.5 py-0.5 text-[10px] font-black text-amber-800 dark:border-white/15 dark:bg-white/10 dark:text-amber-200 sm:inline-flex">
+              <span className="hidden items-center gap-1 rounded-full border border-white/20 bg-white/15 px-2.5 py-0.5 text-[10px] font-black text-amber-100 sm:inline-flex">
                 <Clock className="h-3 w-3" />
                 تتجدد خلال {hoursLeft} س
               </span>
             </div>
-            <p className="mt-0.5 text-[11px] font-bold text-[#047857] dark:text-emerald-100/85 md:text-xs">
+            <p className="mt-0.5 text-[11px] font-bold text-emerald-100/90 md:text-xs">
               صفقات حقيقية أقل من متوسط السوق الآن — بدون إعلانات مكررة أو أسعار وهمية
             </p>
           </div>
@@ -65,7 +65,7 @@ export default function HomeHotDealsSection({
 
         <Link
           href={isSaudi ? '/mobiles?country=SA&sort=hot_deals' : '/mobiles?sort=hot_deals'}
-          className="flex shrink-0 items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-black text-[#047857] shadow-xs transition hover:bg-emerald-50 dark:border-emerald-400/30 dark:bg-white/10 dark:text-emerald-100 dark:hover:bg-white/15"
+          className="flex shrink-0 items-center gap-1 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-black text-white backdrop-blur-md transition hover:bg-white/25"
         >
           عرض الكل ({deals.length})
           <ChevronLeft className="h-4 w-4" />
