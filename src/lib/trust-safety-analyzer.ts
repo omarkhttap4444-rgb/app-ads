@@ -144,7 +144,7 @@ export function analyzeListingTrust(input: {
   sellerCreatedAt?: string | null;
   dealAssessment?: DealAssessment | null;
 }): ListingTrustReport {
-  let score = 42;
+  let score = 54;
   const positiveSignals: string[] = [];
   const warnings: SafetyWarningFlag[] = [];
 
@@ -295,16 +295,18 @@ export function analyzeListingTrust(input: {
     detailsSummary = 'مواصفات مكتملة';
   }
 
-  if (descLen < 60) {
-    score -= 6;
-    detailsStatus = 'warning';
-    detailsSummary = 'وصف ضعيف';
+  if (descLen < 30) {
+    score -= 3;
+    if (!hasSpecs) {
+      detailsStatus = 'warning';
+    }
+    detailsSummary = 'تفاصيل مختصرة';
     warnings.push({
       code: 'WEAK_DESCRIPTION',
-      severity: 'medium',
-      title: 'وصف المنتج ضعيف',
+      severity: 'low',
+      title: 'وصف الإعلان مختصر',
       message:
-        'وصف الإعلان أقل من 60 حرفاً ولا يوضح تفاصيل كافية عن حالة الجهاز؛ يُنصح بالاستفسار من البائع عن الحالة والضمان والملحقات قبل الشراء.',
+        'وصف الإعلان قصير؛ يُنصح بسؤال البائع عن حالة الجهاز والضمان والملحقات قبل الاتفاق.',
     });
   }
 
@@ -519,7 +521,7 @@ export function analyzeListingTrust(input: {
       ? 'high_risk'
       : clampedScore > 80
         ? 'verified_high'
-        : clampedScore >= 60
+        : clampedScore >= 58
           ? 'good'
           : 'caution';
 

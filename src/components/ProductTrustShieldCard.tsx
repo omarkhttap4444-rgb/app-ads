@@ -70,7 +70,7 @@ export default function ProductTrustShieldCard({
               ring: '#d97706',
               textAccent: 'text-amber-600 dark:text-amber-400',
               icon: AlertTriangle,
-              label: 'راجع التفاصيل بعناية قبل الشراء',
+              label: 'تفاصيل مختصرة — يُفضّل الاستفسار',
             }
           : {
               wrap: 'border-rose-500/40 bg-gradient-to-bl from-[#fef2f2] to-[#fff8f8] dark:border-rose-500/40 dark:from-[#2d1216] dark:to-[#1f0c0f]',
