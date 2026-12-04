@@ -347,6 +347,82 @@ export function analyzeListingTrust(input: {
     });
   }
 
+  // 3ج. دمج نتيجة فحص الصور بالذكاء الاصطناعي (المحفوظة عند النشر)
+  const rawAiImg = specs._ai_image_audit;
+  if (rawAiImg && typeof rawAiImg === 'object') {
+    const audit = rawAiImg as Record<string, unknown>;
+    const verdict = String(audit.verdict ?? '').trim().toLowerCase();
+    if (verdict) {
+      const matchesListing = audit.matches_listing !== false;
+      const isStock = audit.is_stock_or_screenshot === true;
+      const visibleDamage = audit.visible_damage === true;
+      const warnTitle = String(audit.warning_title_ar ?? '').trim();
+      const warnMsg = String(audit.warning_message_ar ?? '').trim();
+      const condNorm = normalizeArabicText(input.condition ?? '');
+      const isNewOrLikeNew =
+        !condNorm.includes('مستعمل') &&
+        !condNorm.includes('used') &&
+        (condNorm.includes('جديد') || condNorm.includes('متبرشم') || condNorm.includes('كسر') || condNorm === 'new');
+
+      if (verdict === 'mismatch' || !matchesListing) {
+        score -= 26;
+        detailsStatus = 'danger';
+        detailsSummary = 'الصور لا تطابق الإعلان';
+        warnings.push({
+          code: 'AI_IMAGE_MISMATCH',
+          severity: 'high',
+          title: warnTitle || 'فحص الصور بالـ AI: الصور لا تطابق بيانات الإعلان',
+          message:
+            warnMsg ||
+            'أظهر الفحص البصري بالذكاء الاصطناعي أن الصور قد لا تطابق الموديل أو المنتج المعلن عنه. اطلب صوراً واضحة وعاين الجهاز بنفسك.',
+        });
+      } else if (visibleDamage && isNewOrLikeNew) {
+        score -= 16;
+        detailsStatus = 'warning';
+        detailsSummary = 'تلف ظاهر بالصور (AI)';
+        warnings.push({
+          code: 'AI_IMAGE_VISIBLE_DAMAGE',
+          severity: 'medium',
+          title: warnTitle || 'فحص الصور بالـ AI: ملاحظة تلف أو خدش ظاهر بالجهاز',
+          message:
+            warnMsg ||
+            'رصد الفحص البصري احتمال وجود كسر أو آثار استخدام في الصور رغم تصنيف الجهاز كجديد/كسر زيرو. افحص الجهاز جيداً قبل الشراء.',
+        });
+      } else if (isStock && !isStore) {
+        score -= 12;
+        detailsStatus = 'warning';
+        detailsSummary = 'صور غير حقيقية (AI)';
+        warnings.push({
+          code: 'AI_STOCK_OR_SCREENSHOT_PHOTO',
+          severity: 'medium',
+          title: warnTitle || 'فحص الصور بالـ AI: الصور تبدو من الإنترنت أو لقطة شاشة',
+          message:
+            warnMsg ||
+            'الصور لا تبدو تصويراً حقيقياً للجهاز الفعلي؛ يُنصح بطلب صور حقيقية واضحة للجهاز من البائع قبل الاتفاق.',
+        });
+      } else if (verdict === 'caution') {
+        score -= 8;
+        detailsStatus = 'warning';
+        detailsSummary = 'ملاحظة على الصور (AI)';
+        warnings.push({
+          code: 'AI_IMAGE_CAUTION',
+          severity: 'medium',
+          title: warnTitle || 'فحص الصور بالـ AI: يُنصح بطلب صور أوضح للجهاز',
+          message:
+            warnMsg ||
+            'تأكد من معاينة الجهاز شخصياً وطلب صور إضافية واضحة للشاشة والظهر قبل الشراء.',
+        });
+      } else {
+        score += 9;
+        positiveSignals.push('فحص الصور بالـ AI: مطابقة وحقيقية');
+        if (detailsStatus !== 'warning') {
+          detailsStatus = 'passed';
+          detailsSummary = 'صور موثّقة بالـ AI';
+        }
+      }
+    }
+  }
+
   // 4. محور سلامة النص وكشف التقليد والأقفال
   let textStatus: PillarStatus = 'passed';
   let textSummary = 'نص سليم';
