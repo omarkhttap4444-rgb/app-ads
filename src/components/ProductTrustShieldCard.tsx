@@ -191,6 +191,33 @@ export default function ProductTrustShieldCard({
         </div>
       )}
 
+      {/* AI Photo Audit Bar */}
+      {report.aiImageAudit && (
+        <div
+          className={`mt-3 flex items-center gap-2.5 rounded-xl border px-3 py-2 ${
+            report.aiImageAudit.verdict === 'mismatch'
+              ? 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+              : report.aiImageAudit.verdict === 'caution'
+                ? 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
+          <Sparkles className="h-4 w-4 shrink-0" />
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-black">
+              {report.aiImageAudit.verdict === 'mismatch'
+                ? 'فحص الصور بالـ AI: عدم تطابق'
+                : report.aiImageAudit.verdict === 'caution'
+                  ? 'فحص الصور بالـ AI: ملاحظة'
+                  : 'فحص الصور بالـ AI: صور موثّقة'}
+            </p>
+            <p className="text-[10.5px] font-semibold text-[#334155] dark:text-white/75">
+              {report.aiImageAudit.summaryAr}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Warnings */}
       {report.warnings.length > 0 && (
         <div className="mt-3 space-y-2">

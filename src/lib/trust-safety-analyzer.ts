@@ -18,12 +18,18 @@ export type SafetyWarningFlag = {
   message: string;
 };
 
+export type AiImageAuditSummary = {
+  verdict: 'verified' | 'caution' | 'mismatch';
+  summaryAr: string;
+};
+
 export type ListingTrustReport = {
   score: number;
   level: TrustLevel;
   positiveSignals: string[];
   warnings: SafetyWarningFlag[];
   pillars: TrustCheckPillar[];
+  aiImageAudit?: AiImageAuditSummary | null;
 };
 
 export type ChatRiskAlert = {
@@ -322,20 +328,7 @@ export function analyzeListingTrust(input: {
   }
 
   const isHighValue = input.isSaudi ? input.price >= 1800 : input.price >= 15000;
-  if (!isStore && input.sellerCreatedAt && accountAgeDays < 7 && isHighValue && input.imagesCount <= 1) {
-    score -= 16;
-    sellerStatus = 'warning';
-    sellerSummary = 'حساب جديد جداً';
-    detailsStatus = 'warning';
-    detailsSummary = 'صورة واحدة فقط';
-    warnings.push({
-      code: 'NEW_ACCOUNT_HIGH_VALUE',
-      severity: 'medium',
-      title: 'حساب جديد بصورة واحدة لجهاز مرتفع القيمة',
-      message:
-        'اطلب صوراً إضافية واضحة للجهاز ورقم الـ IMEI، وفضّل المعاينة في مكان عام أو مركز صيانة معتمد.',
-    });
-  } else if (!isStore && isHighValue && descLen < 12 && input.imagesCount <= 1) {
+  if (!isStore && isHighValue && descLen < 12 && input.imagesCount <= 1) {
     score -= 10;
     detailsStatus = 'warning';
     detailsSummary = 'بيانات غير كافية';
@@ -348,6 +341,7 @@ export function analyzeListingTrust(input: {
   }
 
   // 3ج. دمج نتيجة فحص الصور بالذكاء الاصطناعي (المحفوظة عند النشر)
+  let aiImageAudit: AiImageAuditSummary | null = null;
   const rawAiImg = specs._ai_image_audit;
   if (rawAiImg && typeof rawAiImg === 'object') {
     const audit = rawAiImg as Record<string, unknown>;
@@ -358,6 +352,7 @@ export function analyzeListingTrust(input: {
       const visibleDamage = audit.visible_damage === true;
       const warnTitle = String(audit.warning_title_ar ?? '').trim();
       const warnMsg = String(audit.warning_message_ar ?? '').trim();
+      const rawSummary = String(audit.summary_ar ?? '').trim();
       const condNorm = normalizeArabicText(input.condition ?? '');
       const isNewOrLikeNew =
         !condNorm.includes('مستعمل') &&
@@ -365,6 +360,7 @@ export function analyzeListingTrust(input: {
         (condNorm.includes('جديد') || condNorm.includes('متبرشم') || condNorm.includes('كسر') || condNorm === 'new');
 
       if (verdict === 'mismatch' || !matchesListing) {
+        aiImageAudit = { verdict: 'mismatch', summaryAr: rawSummary || 'الصور لا تطابق بيانات الإعلان' };
         score -= 26;
         detailsStatus = 'danger';
         detailsSummary = 'الصور لا تطابق الإعلان';
@@ -377,6 +373,7 @@ export function analyzeListingTrust(input: {
             'أظهر الفحص البصري بالذكاء الاصطناعي أن الصور قد لا تطابق الموديل أو المنتج المعلن عنه. اطلب صوراً واضحة وعاين الجهاز بنفسك.',
         });
       } else if (visibleDamage && isNewOrLikeNew) {
+        aiImageAudit = { verdict: 'caution', summaryAr: rawSummary || 'رصد الفحص ملاحظة تلف أو استخدام ظاهر' };
         score -= 16;
         detailsStatus = 'warning';
         detailsSummary = 'تلف ظاهر بالصور (AI)';
@@ -389,6 +386,7 @@ export function analyzeListingTrust(input: {
             'رصد الفحص البصري احتمال وجود كسر أو آثار استخدام في الصور رغم تصنيف الجهاز كجديد/كسر زيرو. افحص الجهاز جيداً قبل الشراء.',
         });
       } else if (isStock && !isStore) {
+        aiImageAudit = { verdict: 'caution', summaryAr: rawSummary || 'الصور تبدو من الإنترنت أو لقطة شاشة' };
         score -= 12;
         detailsStatus = 'warning';
         detailsSummary = 'صور غير حقيقية (AI)';
@@ -401,6 +399,7 @@ export function analyzeListingTrust(input: {
             'الصور لا تبدو تصويراً حقيقياً للجهاز الفعلي؛ يُنصح بطلب صور حقيقية واضحة للجهاز من البائع قبل الاتفاق.',
         });
       } else if (verdict === 'caution') {
+        aiImageAudit = { verdict: 'caution', summaryAr: rawSummary || 'يُنصح بطلب صور إضافية أوضح للجهاز' };
         score -= 8;
         detailsStatus = 'warning';
         detailsSummary = 'ملاحظة على الصور (AI)';
@@ -413,8 +412,9 @@ export function analyzeListingTrust(input: {
             'تأكد من معاينة الجهاز شخصياً وطلب صور إضافية واضحة للشاشة والظهر قبل الشراء.',
         });
       } else {
+        aiImageAudit = { verdict: 'verified', summaryAr: rawSummary || 'صور حقيقية ومطابقة للإعلان بدون عيوب ظاهرة' };
         score += 9;
-        positiveSignals.push('فحص الصور بالـ AI: مطابقة وحقيقية');
+        positiveSignals.unshift('فحص الصور بالـ AI: مطابقة وحقيقية');
         if (detailsStatus !== 'warning') {
           detailsStatus = 'passed';
           detailsSummary = 'صور موثّقة بالـ AI';
@@ -536,5 +536,6 @@ export function analyzeListingTrust(input: {
     positiveSignals: positiveSignals.slice(0, 4),
     warnings,
     pillars,
+    aiImageAudit,
   };
 }
