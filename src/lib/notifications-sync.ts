@@ -1,3 +1,9 @@
+import {
+  createRealtimeRecoveryGuard,
+  type NetworkEventSource,
+  type RealtimeSubscribeStatus,
+} from './realtime-resilience';
+
 export type NotificationItem = {
   id: string;
   title: string;
@@ -32,7 +38,9 @@ export interface NotificationRealtimeChannel {
     },
     callback: (payload: RealtimeChangePayload) => void | Promise<void>,
   ): NotificationRealtimeChannel;
-  subscribe(): NotificationRealtimeChannel;
+  subscribe(
+    callback?: (status: RealtimeSubscribeStatus, err?: Error) => void,
+  ): NotificationRealtimeChannel;
 }
 
 export interface NotificationsQueryResult<T = unknown> {
@@ -88,6 +96,9 @@ export type NotificationsSyncCallbacks = {
 export type NotificationsSyncOptions = {
   pollIntervalMs?: number;
   profileTtlMs?: number;
+  retryDelayMs?: number;
+  maxRetries?: number;
+  networkEvents?: NetworkEventSource | null;
   now?: () => number;
 };
 
@@ -147,6 +158,31 @@ export function createNotificationsSyncController(
       console.error(message, err);
     }
   };
+
+  const recovery = createRealtimeRecoveryGuard({
+    baseRetryDelayMs: options.retryDelayMs,
+    maxRetries: options.maxRetries,
+    networkEvents: options.networkEvents,
+    onCatchUpReload: () => {
+      if (!disposed && activeUserId) {
+        void fetchForUser(activeUserId, sessionEpoch);
+      }
+    },
+    onResubscribe: () => {
+      if (disposed || !activeUserId) return;
+      const uid = activeUserId;
+      const epoch = sessionEpoch;
+      if (activeChannel !== null) {
+        const failedChannel = activeChannel;
+        activeChannel = null;
+        void client.removeChannel(failedChannel);
+      }
+      subscribeForUser(uid, epoch);
+    },
+    onChannelError: (status, err) => {
+      logError(`Notifications Realtime ${status}:`, err ?? status);
+    },
+  });
 
   const stopUserBindings = () => {
     if (pollTimer !== null) {
@@ -331,10 +367,15 @@ export function createNotificationsSyncController(
             prev.filter((n) => n.id !== deletedId),
           );
         },
-      )
-      .subscribe();
+      );
 
     activeChannel = channel;
+    channel.subscribe((status, err) => {
+      if (disposed || expectedEpoch !== sessionEpoch || channel !== activeChannel) {
+        return;
+      }
+      recovery.onChannelStatus(status, err);
+    });
   };
 
   const applySessionUser = (nextUserId: string | null) => {
@@ -350,6 +391,7 @@ export function createNotificationsSyncController(
     sessionEpoch += 1;
     const currentEpoch = sessionEpoch;
 
+    recovery.resetForNewSession();
     stopUserBindings();
 
     if (!nextUserId) {
@@ -445,6 +487,7 @@ export function createNotificationsSyncController(
       disposed = true;
       sessionEpoch += 1;
       clearPendingAuthTimer();
+      recovery.dispose();
       stopUserBindings();
       authSubscription?.unsubscribe();
       authSubscription = null;

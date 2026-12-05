@@ -1,3 +1,9 @@
+import {
+  createRealtimeRecoveryGuard,
+  type NetworkEventSource,
+  type RealtimeSubscribeStatus,
+} from './realtime-resilience';
+
 export type CommentUser = {
   name?: string | null;
   profile_image_url?: string | null;
@@ -36,7 +42,9 @@ export interface ProductCommentsRealtimeChannel {
     },
     callback: () => void,
   ): ProductCommentsRealtimeChannel;
-  subscribe(): ProductCommentsRealtimeChannel;
+  subscribe(
+    callback?: (status: RealtimeSubscribeStatus, err?: Error) => void,
+  ): ProductCommentsRealtimeChannel;
 }
 
 export interface ProductCommentsAuthSubscription {
@@ -67,6 +75,12 @@ export type ProductCommentsCallbacks = {
   onError: (message: string | null) => void;
   onLoading: (loading: boolean) => void;
   onLogError?: (message: string) => void;
+};
+
+export type ProductCommentsOptions = {
+  retryDelayMs?: number;
+  maxRetries?: number;
+  networkEvents?: NetworkEventSource | null;
 };
 
 export interface ProductCommentsController {
@@ -129,6 +143,7 @@ export function createProductCommentsController(
   client: ProductCommentsSupabaseClient,
   productId: string,
   callbacks: ProductCommentsCallbacks,
+  options: ProductCommentsOptions = {},
 ): ProductCommentsController {
   let disposed = false;
   let activeUserId: string | null = null;
@@ -170,25 +185,11 @@ export function createProductCommentsController(
     }
   };
 
-  const syncRealtimeForUser = (nextUserId: string | null) => {
-    if (disposed) return;
-
-    // Anonymous visitors never open a Realtime WebSocket channel.
-    if (!nextUserId) {
-      activeUserId = null;
-      detachRealtime();
-      return;
-    }
-
-    // Same authenticated user (e.g. TOKEN_REFRESHED): keep existing channel open.
-    if (activeUserId === nextUserId && activeChannel !== null) {
-      return;
-    }
-
+  const subscribeChannel = () => {
+    if (disposed || !activeUserId) return;
     detachRealtime();
-    activeUserId = nextUserId;
     const channelName = `web-product-comments-${productId}-${++nextCommentsChannelSeq}`;
-    activeChannel = client
+    const channel = client
       .channel(channelName)
       .on(
         'postgres_changes',
@@ -201,8 +202,53 @@ export function createProductCommentsController(
         () => {
           void reload();
         },
-      )
-      .subscribe();
+      );
+
+    activeChannel = channel;
+    channel.subscribe((status, err) => {
+      if (disposed || channel !== activeChannel) return;
+      recovery.onChannelStatus(status, err);
+    });
+  };
+
+  const recovery = createRealtimeRecoveryGuard({
+    baseRetryDelayMs: options.retryDelayMs,
+    maxRetries: options.maxRetries,
+    networkEvents: options.networkEvents,
+    onCatchUpReload: () => {
+      if (!disposed) {
+        void reload();
+      }
+    },
+    onResubscribe: () => {
+      if (!disposed && activeUserId) {
+        subscribeChannel();
+      }
+    },
+    onChannelError: (status, err) => {
+      logError(`Comments Realtime ${status}: ${err?.message ?? status}`);
+    },
+  });
+
+  const syncRealtimeForUser = (nextUserId: string | null) => {
+    if (disposed) return;
+
+    // Anonymous visitors never open a Realtime WebSocket channel.
+    if (!nextUserId) {
+      activeUserId = null;
+      recovery.resetForNewSession();
+      detachRealtime();
+      return;
+    }
+
+    // Same authenticated user (e.g. TOKEN_REFRESHED): keep existing channel open.
+    if (activeUserId === nextUserId && activeChannel !== null) {
+      return;
+    }
+
+    recovery.resetForNewSession();
+    activeUserId = nextUserId;
+    subscribeChannel();
   };
 
   const clearPendingAuthTimer = () => {
@@ -262,6 +308,7 @@ export function createProductCommentsController(
       disposed = true;
       loadSeq += 1;
       clearPendingAuthTimer();
+      recovery.dispose();
       detachRealtime();
       authSubscription?.unsubscribe();
       authSubscription = null;
