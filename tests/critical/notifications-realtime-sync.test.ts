@@ -396,6 +396,7 @@ test('1.2: TOKEN_REFRESHED keeps same channel; account switch isolates state & i
   // 3) SIGNED_OUT tears down user-B channel, clears state, and notifies once
   mock.emitAuth('SIGNED_OUT', null);
   mock.emitAuth('SIGNED_OUT', null);
+  await new Promise((r) => setTimeout(r, 10));
   assert.equal(activeUser, null);
   assert.equal(notifications.length, 0);
   assert.deepEqual(profiles, {});

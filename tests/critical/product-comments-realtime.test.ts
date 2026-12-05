@@ -296,6 +296,7 @@ test('1.3: signed-in user receives live Realtime comment updates, ignores TOKEN_
 
   // SIGNED_OUT detaches Realtime while keeping already-fetched comments visible
   mock.emitAuth('SIGNED_OUT', null);
+  await new Promise((r) => setTimeout(r, 10));
   assert.equal(mock.channels[0].removedCount, 1);
   assert.equal(controller.isRealtimeActive(), false);
   assert.equal(rendered.length, 3, 'comments remain visible after sign-out');

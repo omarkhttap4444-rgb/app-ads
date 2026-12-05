@@ -133,6 +133,8 @@ export function createProductCommentsController(
   let disposed = false;
   let activeUserId: string | null = null;
   let activeChannel: ProductCommentsRealtimeChannel | null = null;
+  let pendingAuthTimer: ReturnType<typeof setTimeout> | null = null;
+  let sawAuthEvent = false;
   let authSubscription: ProductCommentsAuthSubscription | null = null;
   let loadSeq = 0;
 
@@ -203,6 +205,13 @@ export function createProductCommentsController(
       .subscribe();
   };
 
+  const clearPendingAuthTimer = () => {
+    if (pendingAuthTimer !== null) {
+      clearTimeout(pendingAuthTimer);
+      pendingAuthTimer = null;
+    }
+  };
+
   return {
     async start() {
       if (disposed) return;
@@ -211,17 +220,35 @@ export function createProductCommentsController(
       const initialLoadPromise = reload();
 
       const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
+        if (disposed) return;
+        sawAuthEvent = true;
         const nextUserId = session?.user?.id ?? null;
-        const wasAnonymous = activeUserId === null;
-        syncRealtimeForUser(nextUserId);
-        if (wasAnonymous && nextUserId !== null) {
-          void reload();
+
+        // Fast-path no-ops (e.g. TOKEN_REFRESHED for same user, or anonymous -> anonymous).
+        if (
+          pendingAuthTimer === null &&
+          ((nextUserId !== null && nextUserId === activeUserId && activeChannel !== null) ||
+            (nextUserId === null && activeUserId === null && activeChannel === null))
+        ) {
+          return;
         }
+
+        // Defer all Supabase SDK calls outside onAuthStateChange to avoid Auth Lock deadlock.
+        clearPendingAuthTimer();
+        pendingAuthTimer = setTimeout(() => {
+          pendingAuthTimer = null;
+          if (disposed) return;
+          const wasAnonymous = activeUserId === null;
+          syncRealtimeForUser(nextUserId);
+          if (wasAnonymous && nextUserId !== null) {
+            void reload();
+          }
+        }, 0);
       });
       authSubscription = authListener.subscription;
 
       const { data } = await client.auth.getSession();
-      if (!disposed) {
+      if (!disposed && !sawAuthEvent) {
         syncRealtimeForUser(data.session?.user?.id ?? null);
       }
 
@@ -234,6 +261,7 @@ export function createProductCommentsController(
       if (disposed) return;
       disposed = true;
       loadSeq += 1;
+      clearPendingAuthTimer();
       detachRealtime();
       authSubscription?.unsubscribe();
       authSubscription = null;

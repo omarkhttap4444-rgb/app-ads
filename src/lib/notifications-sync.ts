@@ -132,6 +132,8 @@ export function createNotificationsSyncController(
   let sessionEpoch = 0;
   let activeChannel: NotificationRealtimeChannel | null = null;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
+  let pendingAuthTimer: ReturnType<typeof setTimeout> | null = null;
+  let sawAuthEvent = false;
   let authSubscription: NotificationsAuthSubscription | null = null;
 
   let profilesCache: Record<string, SenderProfile> = {};
@@ -385,18 +387,50 @@ export function createNotificationsSyncController(
     }
   };
 
+  const clearPendingAuthTimer = () => {
+    if (pendingAuthTimer !== null) {
+      clearTimeout(pendingAuthTimer);
+      pendingAuthTimer = null;
+    }
+  };
+
   return {
     async start() {
       if (disposed) return;
 
       const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
+        if (disposed) return;
+        sawAuthEvent = true;
         const nextUserId = session?.user?.id ?? null;
-        applySessionUser(nextUserId);
+
+        // Fast-path no-op: TOKEN_REFRESHED for the same active user requires zero SDK calls.
+        if (
+          nextUserId !== null &&
+          nextUserId === activeUserId &&
+          activeChannel !== null &&
+          pendingAuthTimer === null
+        ) {
+          return;
+        }
+
+        // Synchronously invalidate prior account's in-flight responses in memory only
+        // (ZERO Supabase SDK calls inside onAuthStateChange to avoid Auth Lock deadlock).
+        if (activeUserId !== null && nextUserId !== activeUserId) {
+          sessionEpoch += 1;
+          resetUserState();
+        }
+
+        clearPendingAuthTimer();
+        pendingAuthTimer = setTimeout(() => {
+          pendingAuthTimer = null;
+          if (disposed) return;
+          applySessionUser(nextUserId);
+        }, 0);
       });
       authSubscription = authListener.subscription;
 
       const { data } = await client.auth.getSession();
-      if (disposed) return;
+      if (disposed || sawAuthEvent) return;
 
       applySessionUser(data.session?.user?.id ?? null);
     },
@@ -410,6 +444,7 @@ export function createNotificationsSyncController(
       if (disposed) return;
       disposed = true;
       sessionEpoch += 1;
+      clearPendingAuthTimer();
       stopUserBindings();
       authSubscription?.unsubscribe();
       authSubscription = null;
