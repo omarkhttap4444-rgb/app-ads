@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createClient } from '@supabase/supabase-js';
 import {
   fetchMaintenanceCenterById,
   fetchMaintenanceDirectory,
+  MaintenanceQueryError,
   type MaintenanceFilterBuilder,
   type MaintenanceQueryClient,
   type PublicMaintenanceCenter,
@@ -48,7 +50,11 @@ function createIsolatedMockClient(store: FixtureStore): {
           let limitCount: number | null = null;
           let singleMode = false;
 
-          const execute = async (): Promise<{ data: unknown; error: { message?: string } | null }> => {
+          const execute = async (): Promise<{
+            data: unknown;
+            error: { message?: string; code?: string } | null;
+            status?: number;
+          }> => {
             const idFilter = filters.find((f) => f.op === 'eq' && f.column === 'id');
             if (
               table === 'maintenance_centers_public' &&
@@ -63,7 +69,11 @@ function createIsolatedMockClient(store: FixtureStore): {
                 maybeSingle: singleMode,
                 rowsReturned: 0,
               });
-              return { data: null, error: { message: 'invalid input syntax for type uuid' } };
+              return {
+                data: null,
+                error: { message: 'invalid input syntax for type uuid', code: '22P02' },
+                status: 400,
+              };
             }
 
             let rows = [...getTableRows(table)];
@@ -437,4 +447,145 @@ test('1.1: maintenance-data.ts wires React.cache + unstable_cache to fetchMainte
   assert.match(pageSource, /generateMetadata/);
   assert.match(pageSource, /<JsonLd\s+data=\{localBusinessSchema\}\s*\/>/);
   assert.match(pageSource, /getCachedMaintenanceCenterById\(decodeURIComponent\(id\)\)/);
+});
+
+test('Fix #4 (Real SDK): 5xx and network errors throw MaintenanceQueryError instead of returning cacheable null/404', async () => {
+  type RouteBehavior = () => Promise<Response>;
+  let routeHandler: (url: string) => Promise<Response> = async () =>
+    new Response(JSON.stringify({ message: 'Bad Gateway' }), {
+      status: 502,
+      headers: { 'content-type': 'application/json' },
+    });
+
+  const realSupabase = createClient('http://127.0.0.1.invalid', 'offline-test-key', {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: {
+      fetch: async (input) => routeHandler(String(input)),
+    },
+  });
+  const queryClient = realSupabase as unknown as MaintenanceQueryClient;
+
+  // 1) HTTP 502 on maintenance_centers_public -> MUST reject (never return null)
+  await assert.rejects(
+    () => fetchMaintenanceCenterById(queryClient, '11111111-1111-4111-8111-111111111111'),
+    (err: unknown) => {
+      assert.ok(err instanceof MaintenanceQueryError);
+      assert.equal(err.table, 'maintenance_centers_public');
+      assert.equal(err.status, 502);
+      return true;
+    },
+  );
+
+  // 2) Network failure (TypeError: fetch failed) -> MUST reject (never return null)
+  routeHandler = async () => {
+    throw new TypeError('fetch failed');
+  };
+  await assert.rejects(
+    () => fetchMaintenanceCenterById(queryClient, '11111111-1111-4111-8111-111111111111'),
+    (err: unknown) => err instanceof MaintenanceQueryError || err instanceof TypeError,
+  );
+
+  // 3) Postgres 57014 statement timeout -> MUST reject (never return null)
+  routeHandler = async () =>
+    new Response(JSON.stringify({ code: '57014', message: 'canceling statement due to statement timeout' }), {
+      status: 500,
+      headers: { 'content-type': 'application/json' },
+    });
+  await assert.rejects(
+    () => fetchMaintenanceCenterById(queryClient, '11111111-1111-4111-8111-111111111111'),
+    (err: unknown) => {
+      assert.ok(err instanceof MaintenanceQueryError);
+      assert.equal(err.code, '57014');
+      return true;
+    },
+  );
+
+  // 4) 503 on secondary table (maintenance_center_specialties) -> MUST reject (never cache partial center!)
+  const validCenterRow = {
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'مركز النخبة',
+    area_id: 'area-1',
+    detailed_address: 'شارع عباس العقاد',
+    primary_phone: '01012345678',
+  };
+  const behaviors: Record<string, RouteBehavior> = {
+    center: async () =>
+      new Response(JSON.stringify(validCenterRow), {
+        status: 200,
+        headers: { 'content-type': 'application/vnd.pgrst.object+json' },
+      }),
+    links: async () =>
+      new Response(JSON.stringify({ message: 'Service Unavailable' }), {
+        status: 503,
+        headers: { 'content-type': 'application/json' },
+      }),
+    area: async () =>
+      new Response(JSON.stringify({ id: 'area-1', name_ar: 'مدينة نصر', governorate: 'القاهرة' }), {
+        status: 200,
+        headers: { 'content-type': 'application/vnd.pgrst.object+json' },
+      }),
+  };
+  routeHandler = async (url) => {
+    if (url.includes('maintenance_centers_public')) return behaviors.center();
+    if (url.includes('maintenance_center_specialties')) return behaviors.links();
+    return behaviors.area();
+  };
+  await assert.rejects(
+    () => fetchMaintenanceCenterById(queryClient, '11111111-1111-4111-8111-111111111111'),
+    (err: unknown) => {
+      assert.ok(err instanceof MaintenanceQueryError);
+      assert.equal(err.table, 'maintenance_center_specialties');
+      assert.equal(err.status, 503);
+      return true;
+    },
+  );
+
+  // 5) Genuine invalid UUID (22P02) STILL returns null cleanly (safe 404)
+  routeHandler = async () =>
+    new Response(JSON.stringify({ code: '22P02', message: 'invalid input syntax for type uuid' }), {
+      status: 400,
+      headers: { 'content-type': 'application/json' },
+    });
+  assert.equal(await fetchMaintenanceCenterById(queryClient, 'not-a-uuid'), null);
+
+  // 6) Cache-rejection verification: persistent 502/503 outage is NOT cached; immediate retry after recovery succeeds
+  const cacheMap = new Map<string, PublicMaintenanceCenter | null>();
+  const cachedFetch = async (id: string) => {
+    if (cacheMap.has(id)) return cacheMap.get(id)!;
+    const value = await fetchMaintenanceCenterById(queryClient, id);
+    cacheMap.set(id, value);
+    return value;
+  };
+
+  let upstreamDown = true;
+  routeHandler = async (url) => {
+    if (url.includes('maintenance_centers_public')) {
+      if (upstreamDown) {
+        return new Response(JSON.stringify({ message: 'Upstream 502' }), {
+          status: 502,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return behaviors.center();
+    }
+    if (url.includes('maintenance_center_specialties')) {
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return behaviors.area();
+  };
+
+  await assert.rejects(
+    () => cachedFetch('11111111-1111-4111-8111-111111111111'),
+    MaintenanceQueryError,
+  );
+  assert.equal(cacheMap.has('11111111-1111-4111-8111-111111111111'), false, '5xx outage must NOT be cached');
+
+  upstreamDown = false;
+  const recovered = await cachedFetch('11111111-1111-4111-8111-111111111111');
+  assert.ok(recovered, 'immediate retry after transient 5xx succeeds');
+  assert.equal(recovered.name, 'مركز النخبة');
+  assert.equal(recovered.area_name_ar, 'مدينة نصر');
 });

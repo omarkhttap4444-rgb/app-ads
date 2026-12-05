@@ -40,10 +40,43 @@ export type PublicMaintenanceCenter = {
   specialty_titles: string[];
 };
 
+export type QueryErrorLike = {
+  message?: string;
+  code?: string | null;
+  status?: number | null;
+};
+
 export type QueryResult<T = unknown> = PromiseLike<{
   data: T | null;
-  error?: { message?: string } | null;
+  error?: QueryErrorLike | null;
+  status?: number;
 }>;
+
+export class MaintenanceQueryError extends Error {
+  readonly table: string;
+  readonly code: string | null;
+  readonly status: number | null;
+
+  constructor(table: string, message: string, options: { code?: string | null; status?: number | null } = {}) {
+    super(`Maintenance query failed on ${table}: ${message}`);
+    this.name = 'MaintenanceQueryError';
+    this.table = table;
+    this.code = options.code ?? null;
+    this.status = options.status ?? null;
+  }
+}
+
+function isNotFoundOrInvalidInputError(error: QueryErrorLike): boolean {
+  const code = (error.code ?? '').trim();
+  return code === '22P02' || code === 'PGRST116';
+}
+
+function throwQueryError(table: string, error: QueryErrorLike, responseStatus?: number): never {
+  throw new MaintenanceQueryError(table, error.message ?? 'Unexpected database error', {
+    code: error.code ?? null,
+    status: error.status ?? responseStatus ?? null,
+  });
+}
 
 export interface MaintenanceFilterBuilder extends QueryResult<unknown> {
   eq(column: string, value: string | boolean): MaintenanceFilterBuilder;
@@ -196,6 +229,16 @@ export async function fetchMaintenanceDirectory(
       .order('sort_order', { ascending: true }),
   ]);
 
+  if (centersRes.error) {
+    throwQueryError('maintenance_centers_public', centersRes.error, centersRes.status);
+  }
+  if (areasRes.error) {
+    throwQueryError('maintenance_areas', areasRes.error, areasRes.status);
+  }
+  if (specialtiesRes.error) {
+    throwQueryError('maintenance_specialties', specialtiesRes.error, specialtiesRes.status);
+  }
+
   const areas: MaintenanceAreaItem[] = ((areasRes.data ?? []) as Array<Record<string, unknown>>)
     .map((r) => ({
       id: String(r.id ?? ''),
@@ -220,12 +263,16 @@ export async function fetchMaintenanceDirectory(
 
   let specsByCenter = new Map<string, { ids: string[]; titles: string[] }>();
   if (centerIds.length > 0) {
-    const { data: links } = await client
+    const linksRes = await client
       .from('maintenance_center_specialties')
       .select('center_id, specialty_id, maintenance_specialties(title_ar)')
       .in('center_id', centerIds);
 
-    specsByCenter = buildSpecsByCenter((links ?? []) as Array<Record<string, unknown>>);
+    if (linksRes.error) {
+      throwQueryError('maintenance_center_specialties', linksRes.error, linksRes.status);
+    }
+
+    specsByCenter = buildSpecsByCenter((linksRes.data ?? []) as Array<Record<string, unknown>>);
   }
 
   const centers = rawCenters
@@ -242,17 +289,24 @@ export async function fetchMaintenanceCenterById(
   const id = rawId.trim();
   if (!id) return null;
 
-  const { data: centerData, error: centerError } = await client
+  const centerRes = await client
     .from('maintenance_centers_public')
     .select('*')
     .eq('id', id)
     .maybeSingle();
 
-  if (centerError || !centerData || typeof centerData !== 'object') {
+  if (centerRes.error) {
+    if (isNotFoundOrInvalidInputError(centerRes.error)) {
+      return null;
+    }
+    throwQueryError('maintenance_centers_public', centerRes.error, centerRes.status);
+  }
+
+  if (!centerRes.data || typeof centerRes.data !== 'object') {
     return null;
   }
 
-  const row = centerData as Record<string, unknown>;
+  const row = centerRes.data as Record<string, unknown>;
   const centerId = String(row.id ?? '');
   const centerName = String(row.name ?? '').trim();
   if (!centerId || !centerName) {
@@ -273,8 +327,15 @@ export async function fetchMaintenanceCenterById(
           .eq('id', areaId)
           .eq('is_active', true)
           .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
+      : Promise.resolve({ data: null, error: null, status: 200 }),
   ]);
+
+  if (linksRes.error) {
+    throwQueryError('maintenance_center_specialties', linksRes.error, linksRes.status);
+  }
+  if (areaRes.error && !isNotFoundOrInvalidInputError(areaRes.error)) {
+    throwQueryError('maintenance_areas', areaRes.error, areaRes.status);
+  }
 
   const areasMap = new Map<string, MaintenanceAreaItem>();
   if (areaRes.data && typeof areaRes.data === 'object') {
