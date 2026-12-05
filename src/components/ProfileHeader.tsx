@@ -32,6 +32,7 @@ import {
   type StoreProfileMetadata,
 } from '@/lib/store-metadata';
 import { purgeReplacedWebMedia, uploadImageToR2 } from '@/lib/r2-upload';
+import { buildSafeProfileDetailsUpdate } from '@/lib/profile-update';
 
 const GOVERNORATES = [
   'القاهرة',
@@ -104,7 +105,7 @@ export default function ProfileHeader({ store: initialStore, productsCount }: Pr
 
   // Edit fields states
   const [name, setName] = useState(initialStore.name);
-  const [phone, setPhone] = useState(initialStore.phone || '');
+  const [phone, setPhone] = useState(initialStore.contact_phone || initialStore.phone || '');
   const [governorate, setGovernorate] = useState(initialStore.governorate || GOVERNORATES[0]);
   const [bioInput, setBioInput] = useState(cleanBio(initialStore.bio));
 
@@ -286,28 +287,26 @@ export default function ProfileHeader({ store: initialStore, productsCount }: Pr
 
     setIsSavingDetails(true);
     try {
-      // Preserve existing metadata seamlessly
       const mergedBioText = mergeBio(bioInput.trim(), metadata);
+      const safePayload = buildSafeProfileDetailsUpdate({
+        name,
+        contactPhone: phone,
+        governorate,
+        bio: mergedBioText,
+      });
 
       const { error: dbError } = await supabase
         .from('users')
-        .update({
-          name: name.trim(),
-          phone: phone.trim() || null,
-          governorate: governorate || null,
-          bio: mergedBioText || null,
-          updated_at: new Date().toISOString(),
-        })
+        .update(safePayload)
         .eq('id', store.id);
-
       if (dbError) throw dbError;
 
       setStore((prev) => ({
         ...prev,
-        name: name.trim(),
-        phone: phone.trim() || null,
-        governorate: governorate || null,
-        bio: mergedBioText || null,
+        name: safePayload.name,
+        contact_phone: safePayload.contact_phone,
+        governorate: safePayload.governorate,
+        bio: safePayload.bio,
       }));
 
       showToast('تم حفظ تغييرات الملف الشخصي بنجاح ✅', 'success');
@@ -493,7 +492,7 @@ export default function ProfileHeader({ store: initialStore, productsCount }: Pr
                     <button
                       onClick={() => {
                         setName(store.name);
-                        setPhone(store.phone || '');
+                        setPhone(store.contact_phone || store.phone || '');
                         setGovernorate(store.governorate || GOVERNORATES[0]);
                         setBioInput(cleanBio(store.bio));
                         setShowEditModal(true);
@@ -620,6 +619,7 @@ export default function ProfileHeader({ store: initialStore, productsCount }: Pr
                   metadata.tiktok_url ||
                   metadata.website_url ||
                   store.contact_whatsapp ||
+                  store.contact_phone ||
                   store.phone) && (
                   <div className="md:col-span-2 flex flex-wrap items-center gap-2 pt-1">
                     <span className="text-xs font-bold text-slate-400 ml-1">تواصل مع المتجر:</span>
@@ -667,9 +667,9 @@ export default function ProfileHeader({ store: initialStore, productsCount }: Pr
                         <span>الموقع الإلكتروني</span>
                       </a>
                     )}
-                    {(store.contact_whatsapp || store.phone) && (
+                    {(store.contact_whatsapp || store.contact_phone || store.phone) && (
                       <a
-                        href={`https://wa.me/${(store.contact_whatsapp || store.phone || '').replace(/\D/g, '')}`}
+                        href={`https://wa.me/${(store.contact_whatsapp || store.contact_phone || store.phone || '').replace(/\D/g, '')}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#25d366]/15 px-3 py-1.5 text-xs font-bold text-[#128c7e] dark:text-[#25d366] hover:bg-[#25d366]/25 transition"

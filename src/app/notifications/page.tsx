@@ -9,6 +9,7 @@ import {
   type NotificationsSupabaseClient,
   type SenderProfile,
 } from '@/lib/notifications-sync';
+import { markAllOwnNotificationsAsRead } from '@/lib/notifications-actions';
 import { 
   Bell, 
   Heart, 
@@ -47,18 +48,16 @@ export default function NotificationsPage() {
     return () => controller.dispose();
   }, [router]);
 
-  // Mark all as read — RPC requires the user id param (same call as the app)
+  // Mark all as read — RPC requires the authenticated owner's user id
   const handleMarkAllRead = async () => {
     if (!userId || markingAll) return;
     setMarkingAll(true);
     try {
-      const { error } = await supabase.rpc('mark_all_notifications_as_read', {
-        p_user_id: userId,
-      });
-      if (!error) {
+      const result = await markAllOwnNotificationsAsRead(supabase, userId);
+      if (result.ok) {
         setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
       } else {
-        console.error('mark_all error:', error);
+        console.error('mark_all error:', result.error ?? result.reason);
       }
     } catch (err) {
       console.error(err);
