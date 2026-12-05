@@ -1,24 +1,16 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, MessageSquare, Send } from 'lucide-react';
 
 import { supabase } from '@/lib/supabase';
-
-type CommentUser = {
-  name?: string | null;
-  profile_image_url?: string | null;
-};
-
-type ProductComment = {
-  id: string;
-  user_id: string;
-  parent_id: string | null;
-  content: string;
-  created_at: string;
-  users: CommentUser | CommentUser[] | null;
-};
+import {
+  createProductCommentsController,
+  type ProductComment,
+  type ProductCommentsController,
+  type ProductCommentsSupabaseClient,
+} from '@/lib/product-comments-sync';
 
 const getCommentUser = (comment: ProductComment) =>
   Array.isArray(comment.users) ? comment.users[0] : comment.users;
@@ -37,60 +29,35 @@ export default function ProductComments({
   initialCount?: number;
 }) {
   const router = useRouter();
+  const controllerRef = useRef<ProductCommentsController | null>(null);
   const [comments, setComments] = useState<ProductComment[]>([]);
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadComments = useCallback(async () => {
-    const { data, error: queryError } = await supabase
-      .from('comments')
-      .select('id,user_id,parent_id,content,created_at')
-      .eq('product_id', productId)
-      .or('is_deleted.is.null,is_deleted.eq.false')
-      .order('created_at', { ascending: false });
-
-    if (queryError) {
-      console.error('[comments] Could not load comments:', queryError.message);
-      setError('تعذر تحميل التعليقات الآن. حاول مرة أخرى.');
-    } else {
-      const rows = (data ?? []) as ProductComment[];
-      // Hydrate user profiles from public surface (view has no FK)
-      const userIds = Array.from(new Set(rows.map((r) => r.user_id).filter(Boolean))) as string[];
-      let hydrated = rows;
-      if (userIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from('public_profiles')
-          .select('id,name,profile_image_url')
-          .in('id', userIds);
-        const map = new Map<string, CommentUser>();
-        (profiles ?? []).forEach((p: any) => map.set(p.id, p));
-        hydrated = rows.map((r) => ({ ...r, users: map.get(r.user_id) ?? null }));
-      }
-      setComments(hydrated as ProductComment[]);
-      setError(null);
-    }
-    setLoading(false);
-  }, [productId]);
-
   useEffect(() => {
-    const initialLoadTimer = window.setTimeout(() => void loadComments(), 0);
+    const controller = createProductCommentsController(
+      supabase as unknown as ProductCommentsSupabaseClient,
+      productId,
+      {
+        onComments: setComments,
+        onError: setError,
+        onLoading: setLoading,
+      },
+    );
+    controllerRef.current = controller;
 
-    const channel = supabase
-      .channel(`web-product-comments-${productId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'comments', filter: `product_id=eq.${productId}` },
-        () => void loadComments(),
-      )
-      .subscribe();
+    const initialLoadTimer = window.setTimeout(() => void controller.start(), 0);
 
     return () => {
       window.clearTimeout(initialLoadTimer);
-      void supabase.removeChannel(channel);
+      controller.dispose();
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+      }
     };
-  }, [loadComments, productId]);
+  }, [productId]);
 
   const submitComment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -117,7 +84,7 @@ export default function ProductComments({
       setError('لم يتم إرسال التعليق. تأكد من تسجيل الدخول ثم حاول مرة أخرى.');
     } else {
       setContent('');
-      await loadComments();
+      await controllerRef.current?.reload();
     }
     setSubmitting(false);
   };
