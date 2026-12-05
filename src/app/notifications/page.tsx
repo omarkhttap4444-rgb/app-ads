@@ -3,6 +3,12 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
+import {
+  createNotificationsSyncController,
+  type NotificationItem,
+  type NotificationsSupabaseClient,
+  type SenderProfile,
+} from '@/lib/notifications-sync';
 import { 
   Bell, 
   Heart, 
@@ -12,174 +18,42 @@ import {
   CheckCheck, 
   Clock, 
   Trash2,
-  AlertCircle 
 } from 'lucide-react';
 
 export default function NotificationsPage() {
   const router = useRouter();
   
-  const [user, setUser] = useState<any>(null);
-  const [notifications, setNotifications] = useState<any[]>([]);
-  const [profiles, setProfiles] = useState<{ [key: string]: any }>({});
+  const [userId, setUserId] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [profiles, setProfiles] = useState<Record<string, SenderProfile>>({});
   const [loading, setLoading] = useState(true);
   const [markingAll, setMarkingAll] = useState(false);
 
-  // 1. Check user auth
+  // Auth lifecycle, initial load, 45s fallback poll, and single stable Realtime subscription
+  // keyed strictly on userId (never torn down by profile updates or token refresh).
   useEffect(() => {
-    const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        router.push('/login?redirectTo=/notifications');
-      } else {
-        setUser(session.user);
-      }
-    };
-    checkUser();
+    const controller = createNotificationsSyncController(
+      supabase as unknown as NotificationsSupabaseClient,
+      {
+        onUserChange: setUserId,
+        onSignedOut: () => router.push('/login?redirectTo=/notifications'),
+        onNotificationsChange: setNotifications,
+        onProfilesChange: setProfiles,
+        onLoadingChange: setLoading,
+      },
+    );
+
+    void controller.start();
+    return () => controller.dispose();
   }, [router]);
 
-  // 2. Fetch notifications list — EXACT same semantics as the app
-  // (notification_provider.dart): exclude type='message', newest first, limit 50
-  const fetchNotifications = async () => {
-    if (!user) return;
-    try {
-      const { data: notifs, error } = await supabase
-        .from('notifications')
-        .select('id,title,body,type,reference_id,data,is_read,sender_id,created_at')
-        .eq('user_id', user.id)
-        .neq('type', 'message')
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      if (error) {
-        console.error('Error fetching notifications:', error);
-        return;
-      }
-
-      if (notifs) {
-        setNotifications(notifs);
-
-        // Fetch sender profiles
-        const senderIds = Array.from(
-          new Set(
-            notifs
-              .map((n) => n.sender_id)
-              .filter((id) => id !== null)
-          )
-        );
-
-        if (senderIds.length > 0) {
-          const { data: userProfiles, error: profileErr } = await supabase
-            .from('public_profiles')
-            .select('id, name, profile_image_url')
-            .in('id', senderIds);
-
-          if (!profileErr && userProfiles) {
-            const profilesMap: { [key: string]: any } = {};
-            userProfiles.forEach((p) => {
-              profilesMap[p.id] = p;
-            });
-            setProfiles((prev) => ({ ...prev, ...profilesMap }));
-          }
-        }
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (user) {
-      fetchNotifications();
-    }
-  }, [user]);
-
-  // Fallback poll — same 45s cadence as the app provider
-  useEffect(() => {
-    if (!user) return;
-    const poll = setInterval(() => void fetchNotifications(), 45_000);
-    return () => clearInterval(poll);
-  }, [user]);
-
-  // 3. Realtime sync — handle INSERT + UPDATE + DELETE like the app does,
-  // so read/deleted states stay identical across web and app.
-  useEffect(() => {
-    if (!user) return;
-
-    const channel = supabase
-      .channel(`user-notifications-${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        async (payload) => {
-          const newNotif = payload.new;
-          if (newNotif.type === 'message') return; // app excludes message type here
-          setNotifications((prev) => [newNotif, ...prev].slice(0, 50));
-
-          // Fetch new sender profile if missing
-          if (newNotif.sender_id && !profiles[newNotif.sender_id]) {
-            const { data: senderProfile } = await supabase
-              .from('public_profiles')
-              .select('id, name, profile_image_url')
-              .eq('id', newNotif.sender_id)
-              .single();
-            if (senderProfile) {
-              setProfiles((prev) => ({ ...prev, [senderProfile.id]: senderProfile }));
-            }
-          }
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload) => {
-          const updated = payload.new;
-          // e.g. marked as read from the app → reflect instantly here
-          setNotifications((prev) =>
-            prev.map((n) => (n.id === updated.id ? { ...n, ...updated } : n)),
-          );
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'DELETE',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload) => {
-          const deletedId = payload.old?.id;
-          if (!deletedId) return;
-          // e.g. swiped away in the app → remove here too
-          setNotifications((prev) => prev.filter((n) => n.id !== deletedId));
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [user, profiles]);
-
-  // 4. Mark all as read — RPC requires the user id param (same call as the app)
+  // Mark all as read — RPC requires the user id param (same call as the app)
   const handleMarkAllRead = async () => {
-    if (!user || markingAll) return;
+    if (!userId || markingAll) return;
     setMarkingAll(true);
     try {
       const { error } = await supabase.rpc('mark_all_notifications_as_read', {
-        p_user_id: user.id,
+        p_user_id: userId,
       });
       if (!error) {
         setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
@@ -193,8 +67,8 @@ export default function NotificationsPage() {
     }
   };
 
-  // 5. Handle click (Mark as read + navigate)
-  const handleNotificationClick = async (notif: any) => {
+  // Handle click (Mark as read + navigate)
+  const handleNotificationClick = async (notif: NotificationItem) => {
     // 1. Mark as read in DB if it's unread
     if (!notif.is_read) {
       try {
@@ -243,13 +117,13 @@ export default function NotificationsPage() {
   // Delete individual notification — hard delete same row as Flutter (user_id predicate + RLS)
   const handleDeleteNotification = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation(); // Stop click from triggering parent handleNotificationClick
-    if (!user) return;
+    if (!userId) return;
     try {
       const { error } = await supabase
         .from('notifications')
         .delete()
         .eq('id', id)
-        .eq('user_id', user.id);
+        .eq('user_id', userId);
 
       if (!error) {
         setNotifications((prev) => prev.filter((n) => n.id !== id));
