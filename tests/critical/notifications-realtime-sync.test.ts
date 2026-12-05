@@ -252,7 +252,7 @@ test('1.2: Realtime channel stays subscribed once across repeated refreshes and 
     await new Promise((r) => setTimeout(r, 10));
 
     assert.equal(mock.channels.length, 1);
-    assert.equal(mock.channels[0].name, 'user-notifications-user-A');
+    assert.match(mock.channels[0].name, /^user-notifications-user-A-\d+$/);
     assert.equal(mock.channels[0].subscribedCount, 1);
     assert.equal(mock.channels[0].removedCount, 0);
     assert.equal(profiles['sender-1']?.name, 'أحمد القديم');
@@ -379,9 +379,9 @@ test('1.2: TOKEN_REFRESHED keeps same channel; account switch isolates state & i
 
   assert.equal(activeUser, 'user-B');
   assert.equal(mock.channels.length, 2, 'opened dedicated channel for user-B');
-  assert.equal(mock.channels[0].name, 'user-notifications-user-A');
+  assert.match(mock.channels[0].name, /^user-notifications-user-A-\d+$/);
   assert.equal(mock.channels[0].removedCount, 1, 'old user-A channel torn down');
-  assert.equal(mock.channels[1].name, 'user-notifications-user-B');
+  assert.match(mock.channels[1].name, /^user-notifications-user-B-\d+$/);
   assert.equal(mock.channels[1].subscribedCount, 1);
   assert.equal(mock.channels[1].removedCount, 0);
 

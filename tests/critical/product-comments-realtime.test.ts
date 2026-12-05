@@ -268,7 +268,7 @@ test('1.3: signed-in user receives live Realtime comment updates, ignores TOKEN_
   await controller.start();
   assert.equal(rendered.length, 2);
   assert.equal(mock.channels.length, 1, 'signed-in user opens 1 Realtime channel');
-  assert.equal(mock.channels[0].name, 'web-product-comments-prod-123');
+  assert.match(mock.channels[0].name, /^web-product-comments-prod-123-\d+$/);
   assert.equal(mock.channels[0].filter, 'product_id=eq.prod-123');
   assert.equal(mock.channels[0].subscribedCount, 1);
   assert.equal(controller.isRealtimeActive(), true);

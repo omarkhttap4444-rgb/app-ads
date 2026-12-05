@@ -76,6 +76,11 @@ export interface ProductCommentsController {
   isRealtimeActive(): boolean;
 }
 
+// Module-level monotonic sequence guarantees unique Realtime channel topics
+// so async removeChannel() teardown in @supabase/realtime-js can never collide
+// with a newly created channel on the same productId (e.g. account switch or StrictMode).
+let nextCommentsChannelSeq = 0;
+
 export async function fetchProductComments(
   client: ProductCommentsSupabaseClient,
   productId: string,
@@ -180,8 +185,9 @@ export function createProductCommentsController(
 
     detachRealtime();
     activeUserId = nextUserId;
+    const channelName = `web-product-comments-${productId}-${++nextCommentsChannelSeq}`;
     activeChannel = client
-      .channel(`web-product-comments-${productId}`)
+      .channel(channelName)
       .on(
         'postgres_changes',
         {

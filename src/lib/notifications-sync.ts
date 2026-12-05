@@ -101,6 +101,11 @@ export interface NotificationsSyncController {
 const DEFAULT_POLL_INTERVAL_MS = 45_000;
 const DEFAULT_PROFILE_TTL_MS = 60_000;
 
+// Module-level monotonic sequence guarantees globally unique Realtime topics
+// across rapid re-subscriptions, account switches, and React StrictMode remounts
+// while @supabase/realtime-js's async removeChannel() is still tearing down.
+let nextNotificationChannelSeq = 0;
+
 function profilesDiffer(
   current: SenderProfile | undefined,
   next: SenderProfile,
@@ -131,7 +136,7 @@ export function createNotificationsSyncController(
 
   let profilesCache: Record<string, SenderProfile> = {};
   const profileFetchedAt = new Map<string, number>();
-  const inFlightProfileIds = new Set<string>();
+  let inFlightProfileIds = new Set<string>();
 
   const logError = (message: string, err: unknown) => {
     if (callbacks.onError) {
@@ -156,7 +161,7 @@ export function createNotificationsSyncController(
   const resetUserState = () => {
     profilesCache = {};
     profileFetchedAt.clear();
-    inFlightProfileIds.clear();
+    inFlightProfileIds = new Set<string>();
     callbacks.onNotificationsChange(() => []);
     callbacks.onProfilesChange(() => ({}));
   };
@@ -192,9 +197,10 @@ export function createNotificationsSyncController(
       lastFetched !== undefined &&
       now() - lastFetched < profileTtlMs;
 
-    if (hasFreshProfile || inFlightProfileIds.has(senderId)) return;
+    const activeInFlight = inFlightProfileIds;
+    if (hasFreshProfile || activeInFlight.has(senderId)) return;
 
-    inFlightProfileIds.add(senderId);
+    activeInFlight.add(senderId);
     try {
       const { data, error } = await client
         .from('public_profiles')
@@ -208,7 +214,7 @@ export function createNotificationsSyncController(
     } catch (err) {
       logError('Error fetching notification sender profile:', err);
     } finally {
-      inFlightProfileIds.delete(senderId);
+      activeInFlight.delete(senderId);
     }
   };
 
@@ -262,8 +268,9 @@ export function createNotificationsSyncController(
   };
 
   const subscribeForUser = (userId: string, expectedEpoch: number) => {
+    const channelName = `user-notifications-${userId}-${++nextNotificationChannelSeq}`;
     const channel = client
-      .channel(`user-notifications-${userId}`)
+      .channel(channelName)
       .on(
         'postgres_changes',
         {
