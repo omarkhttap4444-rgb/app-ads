@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { safeInternalRedirect } from '@/lib/safe-redirect';
+import { finalizeAuthCallbackSignIn } from '@/lib/auth-callback';
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -15,37 +16,17 @@ export default function AuthCallbackPage() {
     let mounted = true;
     let completed = false;
 
-    const finalizeSignIn = async (session: Session, targetPath: string) => {
+    const finalizeSignIn = async (_session: Session, targetPath: string) => {
       if (completed || !mounted) return;
       completed = true;
 
-      try {
-        await supabase.rpc('ensure_user_row');
-      } catch {
-        // Fallback to direct safe upsert below
-      }
+      const result = await finalizeAuthCallbackSignIn(supabase, targetPath);
+      if (!mounted) return;
 
-      const { user } = session;
-      try {
-        await supabase.from('users').upsert(
-          {
-            id: user.id,
-            email: user.email,
-            name:
-              user.user_metadata?.full_name ||
-              user.user_metadata?.name ||
-              user.email?.split('@')[0] ||
-              'مستخدم',
-            profile_image_url: user.user_metadata?.avatar_url || null,
-          },
-          { onConflict: 'id', ignoreDuplicates: true },
-        );
-      } catch {
-        // Non-blocking if row already exists
-      }
-
-      if (mounted) {
-        router.replace(targetPath);
+      if (result.ok) {
+        router.replace(result.redirectTo);
+      } else {
+        setErrorMsg(result.message);
       }
     };
 
