@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
@@ -97,15 +97,25 @@ export default function Header() {
     setProfile((data as Profile | null) ?? null);
   };
 
-  const fetchCounts = async (userId: string) => {
+  const lastCountsFetchRef = useRef<{ uid: string; at: number } | null>(null);
+  const userId = user?.id ?? null;
+
+  const fetchCounts = useCallback(async (uid: string, force = false) => {
+    const now = Date.now();
+    const last = lastCountsFetchRef.current;
+    if (!force && last && last.uid === uid && now - last.at < 30_000) {
+      return;
+    }
+    lastCountsFetchRef.current = { uid, at: now };
+
     const [messagesResult, notificationsResult, favoritesResult] =
       await Promise.all([
         supabase.rpc('get_total_unread'),
-        supabase.rpc('get_unread_notifications_count', { p_user_id: userId }),
+        supabase.rpc('get_unread_notifications_count', { p_user_id: uid }),
         supabase
           .from('favorites')
           .select('*', { count: 'exact', head: true })
-          .eq('user_id', userId),
+          .eq('user_id', uid),
       ]);
 
     if (!messagesResult.error && messagesResult.data !== null) {
@@ -117,7 +127,7 @@ export default function Header() {
     if (!favoritesResult.error && favoritesResult.count !== null) {
       setFavoritesCount(favoritesResult.count);
     }
-  };
+  }, []);
 
   useEffect(() => {
     const syncSession = async () => {
@@ -131,9 +141,10 @@ export default function Header() {
       if (nextUser) {
         await Promise.all([
           fetchProfile(nextUser.id),
-          fetchCounts(nextUser.id),
+          fetchCounts(nextUser.id, true),
         ]);
       } else {
+        lastCountsFetchRef.current = null;
         setProfile(null);
         setUnreadMessages(0);
         setUnreadNotifications(0);
@@ -153,6 +164,7 @@ export default function Header() {
         void fetchProfile(nextUser.id);
         void fetchCounts(nextUser.id);
       } else {
+        lastCountsFetchRef.current = null;
         setProfile(null);
         setUnreadMessages(0);
         setUnreadNotifications(0);
@@ -161,53 +173,30 @@ export default function Header() {
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [fetchCounts]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
 
-    const refreshCounts = () => void fetchCounts(user.id);
-    const notificationsChannel = supabase
-      .channel(`web-header-notifications-${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        refreshCounts,
-      )
-      .subscribe();
-    const conversationsChannel = supabase
-      .channel(`web-header-conversations-${user.id}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'conversations' },
-        refreshCounts,
-      )
-      .subscribe();
-    const favoritesChannel = supabase
-      .channel(`web-header-favorites-${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'favorites',
-          filter: `user_id=eq.${user.id}`,
-        },
-        refreshCounts,
-      )
-      .subscribe();
+    const timer = window.setTimeout(() => {
+      void fetchCounts(userId);
+    }, 0);
+
+    const handleRefresh = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchCounts(userId);
+      }
+    };
+
+    window.addEventListener('focus', handleRefresh);
+    document.addEventListener('visibilitychange', handleRefresh);
 
     return () => {
-      void supabase.removeChannel(notificationsChannel);
-      void supabase.removeChannel(conversationsChannel);
-      void supabase.removeChannel(favoritesChannel);
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', handleRefresh);
+      document.removeEventListener('visibilitychange', handleRefresh);
     };
-  }, [user]);
+  }, [userId, pathname, fetchCounts]);
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
