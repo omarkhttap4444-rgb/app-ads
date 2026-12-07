@@ -237,80 +237,62 @@ function ChatRoom() {
     }
   }, [activeConvId, user]);
 
-  // 4. Real-time subscriptions for messages and global conversations
-  useEffect(() => {
-    if (!user) return;
+  const userId: string | null = user?.id ?? null;
 
-    // Listen for conversations list changes globally
+  // 4. Real-time subscriptions for messages and user conversations
+  useEffect(() => {
+    if (!userId) return;
+
+    const refreshConvs = () => {
+      void fetchConversations();
+    };
     const convChannel = supabase
-      .channel('chat-conversations-realtime')
+      .channel(`chat-conversations-${userId}`)
       .on(
         'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'conversations',
-        },
-        () => {
-          fetchConversations();
-        }
+        { event: '*', schema: 'public', table: 'conversations', filter: `user1_id=eq.${userId}` },
+        refreshConvs,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'conversations', filter: `user2_id=eq.${userId}` },
+        refreshConvs,
       )
       .subscribe();
 
     return () => {
-      supabase.removeChannel(convChannel);
+      void supabase.removeChannel(convChannel);
     };
-  }, [user]);
+  }, [userId]);
 
   // Listen to message changes on the active conversation
   useEffect(() => {
-    if (!activeConvId || !user) return;
+    if (!activeConvId || !userId) return;
 
     const msgChannel = supabase
       .channel(`active-conv-${activeConvId}`)
       .on(
         'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${activeConvId}`,
-        },
+        { event: '*', schema: 'public', table: 'messages', filter: `conversation_id=eq.${activeConvId}` },
         async (payload) => {
-          const newMsg = payload.new;
-          setMessages((prev) => {
-            // Prevent duplicate message pushes
-            if (prev.some((m) => m.id === newMsg.id)) return prev;
-            return [...prev, newMsg];
-          });
-          
-          // If receiving message, mark it read
-          if (newMsg.sender_id !== user.id) {
-            await supabase.rpc('mark_messages_read', { p_conversation_id: activeConvId });
+          if (payload.eventType === 'INSERT') {
+            const newMsg = payload.new;
+            setMessages((prev) => (prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg]));
+            if (newMsg.sender_id !== userId) {
+              await supabase.rpc('mark_messages_read', { p_conversation_id: activeConvId });
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const updatedMsg = payload.new;
+            setMessages((prev) => prev.map((m) => (m.id === updatedMsg.id ? updatedMsg : m)));
           }
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${activeConvId}`,
         },
-        (payload) => {
-          const updatedMsg = payload.new;
-          setMessages((prev) =>
-            prev.map((m) => (m.id === updatedMsg.id ? updatedMsg : m))
-          );
-        }
       )
       .subscribe();
 
     return () => {
-      supabase.removeChannel(msgChannel);
+      void supabase.removeChannel(msgChannel);
     };
-  }, [activeConvId, user]);
+  }, [activeConvId, userId]);
 
   // 5. Scroll to bottom of chat
   useEffect(() => {
