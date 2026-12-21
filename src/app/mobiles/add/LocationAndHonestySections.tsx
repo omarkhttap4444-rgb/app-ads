@@ -1,8 +1,10 @@
 'use client';
 
 import type React from 'react';
+import { useState } from 'react';
 import { Image as ImageIcon, X } from 'lucide-react';
 import { EGYPT_GOVERNORATES, EGYPT_CENTERS, SAUDI_REGIONS, SAUDI_CITIES } from '@/lib/locations';
+import { pickNextEthicalReminder, type EthicalReminder } from '@/lib/ethical-reminders';
 
 export interface ImagesUploadSectionProps {
   imagePreviews: string[];
@@ -191,19 +193,23 @@ export function HonestyModal({
   onCancel,
   onConfirm,
 }: HonestyModalProps) {
+  const [reminder] = useState<EthicalReminder>(() => pickNextEthicalReminder());
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
       <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl space-y-6 text-center transform scale-100 transition-all duration-300">
-        {/* Flower icon and title */}
+        {/* Dynamic emoji and title */}
         <div className="flex flex-col items-center gap-3">
-          <span className="text-5xl animate-pulse select-none">🌸</span>
+          <span className="text-5xl animate-pulse select-none" aria-hidden="true">
+            {reminder.emoji}
+          </span>
           <h3 className="text-xl font-black text-slate-800 dark:text-white pt-2">تذكير أخلاقي</h3>
         </div>
 
-        {/* Honesty Sentence */}
+        {/* Dynamic Honesty Sentence */}
         <div className="py-2.5 px-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30 rounded-2xl">
           <p className="text-lg font-black text-amber-700 dark:text-amber-450 leading-relaxed">
-            كن صادقاً في تجارتك تتيسر حياتك
+            {reminder.ar}
           </p>
         </div>
 

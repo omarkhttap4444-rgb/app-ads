@@ -158,4 +158,64 @@ describe('Zero-Token Intelligence Engines (Web)', () => {
     assert.equal(hInv, '0000000000000000');
     assert.equal(hammingDistanceHex64(hGrad, hInv), 64);
   });
+
+  it('suppresses misleading AI mismatch claims that a phone model does not exist in market', () => {
+    const reportFalse = analyzeListingTrust({
+      title: 'سامسونج جالاكسي S26 الترا',
+      description: 'جهاز ممتاز بحالة الزيرو مع العلبة الأصلية والكابل بدون صيانة وبطارية ممتازة جداً',
+      condition: 'مستعمل',
+      category: 'هواتف',
+      price: 52000,
+      isSaudi: false,
+      imagesCount: 3,
+      specifications: {
+        brand: 'Samsung',
+        model: 'Galaxy S26 Ultra',
+        storage: '256GB',
+        _ai_image_audit: {
+          verdict: 'mismatch',
+          matches_listing: false,
+          is_real_photo: true,
+          is_stock_or_screenshot: false,
+          visible_damage: false,
+          summary_ar: 'منتج وهمي والموديل غير موجود بالسوق',
+          warning_title_ar: 'موديل غير موجود بالسوق',
+          warning_message_ar: 'هذا الموديل لم يُصنّع بعد',
+        },
+      },
+    });
+    assert.equal(reportFalse.aiImageAudit, null);
+    assert.equal(
+      reportFalse.warnings.some((w) => w.code === 'AI_IMAGE_MISMATCH'),
+      false,
+    );
+
+    const reportGenuine = analyzeListingTrust({
+      title: 'iPhone 15 Pro Max',
+      description: 'جهاز ممتاز بحالة الزيرو مع العلبة الأصلية والكابل بدون صيانة وبطارية ممتازة جداً',
+      condition: 'مستعمل',
+      category: 'هواتف',
+      price: 52000,
+      isSaudi: false,
+      imagesCount: 3,
+      specifications: {
+        brand: 'Apple',
+        model: 'iPhone 15 Pro Max',
+        storage: '256GB',
+        _ai_image_audit: {
+          verdict: 'mismatch',
+          matches_listing: false,
+          is_real_photo: true,
+          is_stock_or_screenshot: false,
+          visible_damage: false,
+          summary_ar: 'الصورة لسيارة وليست لهاتف محمول',
+        },
+      },
+    });
+    assert.equal(reportGenuine.aiImageAudit?.verdict, 'mismatch');
+    assert.equal(
+      reportGenuine.warnings.some((w) => w.code === 'AI_IMAGE_MISMATCH'),
+      true,
+    );
+  });
 });

@@ -355,66 +355,75 @@ export function analyzeListingTrust(input: {
       const warnTitle = String(audit.warning_title_ar ?? '').trim();
       const warnMsg = String(audit.warning_message_ar ?? '').trim();
       const rawSummary = String(audit.summary_ar ?? '').trim();
+      const rawSummaryEn = String(audit.summary_en ?? '').trim();
+      const combinedClaim = normalizeArabicText(`${rawSummary} ${rawSummaryEn} ${warnTitle} ${warnMsg}`);
+      const isMisleadingModelExistence =
+        /(وهمي|خيالي|غير\s*موجود|لا\s*يوجد\s*(?:موديل|هاتف|جهاز|اصدار|منتج)|لم\s*يصنع|لم\s*يطرح|لم\s*يصدر|غير\s*مصنع|لا\s*وجود\s*له|does\s*not\s*exist|doesn.?t\s*exist|non[\s-]*existent|not\s*exist|fictional|unreleased|not\s*manufactured|never\s*manufactured|fake\s*model|imaginary\s*model)/iu.test(
+          combinedClaim,
+        );
+      const safeWarnTitle = isMisleadingModelExistence ? '' : warnTitle;
+      const safeWarnMsg = isMisleadingModelExistence ? '' : warnMsg;
+      const safeSummary = isMisleadingModelExistence ? '' : rawSummary;
       const condNorm = normalizeArabicText(input.condition ?? '');
       const isNewOrLikeNew =
         !condNorm.includes('مستعمل') &&
         !condNorm.includes('used') &&
         (condNorm.includes('جديد') || condNorm.includes('متبرشم') || condNorm.includes('كسر') || condNorm === 'new');
 
-      if (verdict === 'mismatch' || !matchesListing) {
-        aiImageAudit = { verdict: 'mismatch', summaryAr: rawSummary || 'الصور لا تطابق بيانات الإعلان' };
+      if (!isMisleadingModelExistence && (verdict === 'mismatch' || !matchesListing)) {
+        aiImageAudit = { verdict: 'mismatch', summaryAr: safeSummary || 'الصور لا تطابق بيانات الإعلان' };
         score -= 26;
         detailsStatus = 'danger';
         detailsSummary = 'الصور لا تطابق الإعلان';
         warnings.push({
           code: 'AI_IMAGE_MISMATCH',
           severity: 'high',
-          title: warnTitle || 'فحص الصور بالـ AI: الصور لا تطابق بيانات الإعلان',
+          title: safeWarnTitle || 'فحص الصور بالـ AI: الصور لا تطابق بيانات الإعلان',
           message:
-            warnMsg ||
-            'أظهر الفحص البصري بالذكاء الاصطناعي أن الصور قد لا تطابق الموديل أو المنتج المعلن عنه. اطلب صوراً واضحة وعاين الجهاز بنفسك.',
+            safeWarnMsg ||
+            'أظهر الفحص البصري بالذكاء الاصطناعي أن الصور قد لا تطابق نوع المنتج المعلن عنه. اطلب صوراً واضحة وعاين الجهاز بنفسك.',
         });
       } else if (visibleDamage && isNewOrLikeNew) {
-        aiImageAudit = { verdict: 'caution', summaryAr: rawSummary || 'رصد الفحص ملاحظة تلف أو استخدام ظاهر' };
+        aiImageAudit = { verdict: 'caution', summaryAr: safeSummary || 'رصد الفحص ملاحظة تلف أو استخدام ظاهر' };
         score -= 16;
         detailsStatus = 'warning';
         detailsSummary = 'تلف ظاهر بالصور (AI)';
         warnings.push({
           code: 'AI_IMAGE_VISIBLE_DAMAGE',
           severity: 'medium',
-          title: warnTitle || 'فحص الصور بالـ AI: ملاحظة تلف أو خدش ظاهر بالجهاز',
+          title: safeWarnTitle || 'فحص الصور بالـ AI: ملاحظة تلف أو خدش ظاهر بالجهاز',
           message:
-            warnMsg ||
+            safeWarnMsg ||
             'رصد الفحص البصري احتمال وجود كسر أو آثار استخدام في الصور رغم تصنيف الجهاز كجديد/كسر زيرو. افحص الجهاز جيداً قبل الشراء.',
         });
       } else if (isStock && !isStore) {
-        aiImageAudit = { verdict: 'caution', summaryAr: rawSummary || 'الصور تبدو من الإنترنت أو لقطة شاشة' };
+        aiImageAudit = { verdict: 'caution', summaryAr: safeSummary || 'الصور تبدو من الإنترنت أو لقطة شاشة' };
         score -= 12;
         detailsStatus = 'warning';
         detailsSummary = 'صور غير حقيقية (AI)';
         warnings.push({
           code: 'AI_STOCK_OR_SCREENSHOT_PHOTO',
           severity: 'medium',
-          title: warnTitle || 'فحص الصور بالـ AI: الصور تبدو من الإنترنت أو لقطة شاشة',
+          title: safeWarnTitle || 'فحص الصور بالـ AI: الصور تبدو من الإنترنت أو لقطة شاشة',
           message:
-            warnMsg ||
+            safeWarnMsg ||
             'الصور لا تبدو تصويراً حقيقياً للجهاز الفعلي؛ يُنصح بطلب صور حقيقية واضحة للجهاز من البائع قبل الاتفاق.',
         });
-      } else if (verdict === 'caution') {
-        aiImageAudit = { verdict: 'caution', summaryAr: rawSummary || 'يُنصح بطلب صور إضافية أوضح للجهاز' };
+      } else if (!isMisleadingModelExistence && verdict === 'caution') {
+        aiImageAudit = { verdict: 'caution', summaryAr: safeSummary || 'يُنصح بطلب صور إضافية أوضح للجهاز' };
         score -= 8;
         detailsStatus = 'warning';
         detailsSummary = 'ملاحظة على الصور (AI)';
         warnings.push({
           code: 'AI_IMAGE_CAUTION',
           severity: 'medium',
-          title: warnTitle || 'فحص الصور بالـ AI: يُنصح بطلب صور أوضح للجهاز',
+          title: safeWarnTitle || 'فحص الصور بالـ AI: يُنصح بطلب صور أوضح للجهاز',
           message:
-            warnMsg ||
+            safeWarnMsg ||
             'تأكد من معاينة الجهاز شخصياً وطلب صور إضافية واضحة للشاشة والظهر قبل الشراء.',
         });
-      } else {
-        aiImageAudit = { verdict: 'verified', summaryAr: rawSummary || 'صور حقيقية ومطابقة للإعلان بدون عيوب ظاهرة' };
+      } else if (!isMisleadingModelExistence) {
+        aiImageAudit = { verdict: 'verified', summaryAr: safeSummary || 'صور حقيقية ومطابقة للإعلان بدون عيوب ظاهرة' };
         score += 9;
         positiveSignals.unshift('فحص الصور بالـ AI: مطابقة وحقيقية');
         if (detailsStatus !== 'warning') {

@@ -3,6 +3,26 @@ import type { MetadataRoute } from 'next';
 import { SAUDI_MARKET_ENABLED } from '@/lib/market-config';
 import { SITE_URL } from '@/lib/seo';
 
+const BLOCKED_SCRAPER_BOTS = [
+  'Bytespider',
+  'AhrefsBot',
+  'SemrushBot',
+  'MJ12bot',
+  'DotBot',
+  'BLEXBot',
+  'PetalBot',
+  'GPTBot',
+  'ChatGPT-User',
+  'CCBot',
+  'ClaudeBot',
+  'anthropic-ai',
+  'Amazonbot',
+  'Meta-ExternalAgent',
+  'DataForSeoBot',
+  'YandexBot',
+  'Sogou',
+] as const;
+
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
@@ -30,6 +50,10 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: 'Mediapartners-Google',
         allow: '/',
       },
+      ...BLOCKED_SCRAPER_BOTS.map((userAgent) => ({
+        userAgent,
+        disallow: '/',
+      })),
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,

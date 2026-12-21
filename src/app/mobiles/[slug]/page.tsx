@@ -160,12 +160,12 @@ export default async function ProductPage({ params }: Props) {
       rawModelToken.length >= 2 && Number(product.price) > 0
         ? supabase
             .from('products')
-            .select('id,name,price,location,condition,is_sold,created_at,specifications')
+            .select('id,name,price,location,condition,is_sold,created_at,brand:specifications->>brand,model:specifications->>model')
             .eq('is_sold', false)
             .gt('price', 0)
             .ilike('name', `%${rawModelToken}%`)
             .order('created_at', { ascending: false })
-            .limit(30)
+            .limit(15)
         : Promise.resolve({ data: [] }),
       !isSaudiForQuery && rawModelToken.length >= 2
         ? supabase
@@ -198,9 +198,34 @@ export default async function ProductPage({ params }: Props) {
   const productUrl = absoluteUrl(productPath);
 
   // Zero-token Price Intelligence + Trust Shield computation
+  type MarketCompSlimRow = {
+    id: string;
+    name: string;
+    price: number;
+    location?: string | null;
+    condition?: string | null;
+    is_sold?: boolean | null;
+    created_at?: string | null;
+    brand?: string | null;
+    model?: string | null;
+  };
   const marketPool: PricedProductLike[] = [
     product as PricedProductLike,
-    ...((marketComps ?? []) as PricedProductLike[]).filter((item) => item.id !== product.id),
+    ...((marketComps ?? []) as unknown as MarketCompSlimRow[])
+      .filter((item) => item.id !== product.id)
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        location: item.location,
+        condition: item.condition,
+        is_sold: item.is_sold,
+        created_at: item.created_at,
+        specifications: {
+          brand: item.brand ?? undefined,
+          model: item.model ?? undefined,
+        },
+      })),
   ];
   const officialMap = new Map<string, number>();
   for (const row of (officialPriceRows ?? []) as Array<{ model_name?: string; market_price?: number }>) {
@@ -315,16 +340,9 @@ export default async function ProductPage({ params }: Props) {
   ];
 
   const governorate = EGYPT_GOVERNORATES.find((g) => product.location?.startsWith(g)) || null;
-  let showBrandLocationLink = false;
-  if (brand && governorate && isKnownSeoBrand(brand) && isKnownSeoLocation(governorate, 'EG')) {
-    const { count } = await supabase
-      .from('products')
-      .select('id', { count: 'exact', head: true })
-      .eq('is_sold', false)
-      .eq('specifications->>brand', brand)
-      .ilike('location', `${governorate}%`);
-    showBrandLocationLink = (count ?? 0) >= 3;
-  }
+  const showBrandLocationLink = Boolean(
+    brand && governorate && isKnownSeoBrand(brand) && isKnownSeoLocation(governorate, 'EG'),
+  );
 
   return (
     <main className="min-h-screen bg-[#f7f8f8] pb-32 dark:bg-[#0d0d0d] md:pb-10">

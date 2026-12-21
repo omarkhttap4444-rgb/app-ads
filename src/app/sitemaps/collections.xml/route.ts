@@ -22,7 +22,7 @@ function escapeXml(value: string): string {
 
 type ProductBrandLocationRow = {
   location: string | null;
-  specifications: { brand?: string | null } | null;
+  brand: string | null;
 };
 
 export async function GET() {
@@ -72,12 +72,12 @@ export async function GET() {
     for (let from = 0; from < maxProducts; from += pageSize) {
       const { data, error } = await supabase
         .from('products')
-        .select('location,specifications')
+        .select('location,brand:specifications->>brand')
         .eq('is_sold', false)
         .range(from, from + pageSize - 1);
 
       if (error) throw error;
-      const page = (data ?? []) as ProductBrandLocationRow[];
+      const page = (data ?? []) as unknown as ProductBrandLocationRow[];
       if (page.length === 0) break;
 
       for (const p of page) {
@@ -85,7 +85,7 @@ export async function GET() {
         const gov = EGYPT_GOVERNORATES.find((g) => p.location?.startsWith(g));
         if (!gov) continue;
         governorateCounts.set(gov, (governorateCounts.get(gov) ?? 0) + 1);
-        const brand = (p.specifications as { brand?: string | null } | null)?.brand ?? null;
+        const brand = p.brand ?? null;
         if (!brand || !isKnownSeoBrand(brand)) continue;
         const key = `${brand}||${gov}`;
         brandLocationCounts.set(key, (brandLocationCounts.get(key) ?? 0) + 1);

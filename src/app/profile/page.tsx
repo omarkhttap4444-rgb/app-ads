@@ -21,6 +21,7 @@ import {
   Users,
 } from 'lucide-react';
 import { purgeReplacedWebMedia, uploadImageToR2 } from '@/lib/r2-upload';
+import { syncUserMediaViaRpc } from '@/lib/user-media-sync';
 import { firstProductImageUrl } from '@/lib/product-images';
 import { cleanBio, extractStoreMetadata, mergeBio } from '@/lib/store-metadata';
 
@@ -221,30 +222,15 @@ export default function ProfilePage() {
           ? { profile_image_url: publicUrl }
           : { cover_image_url: publicUrl };
 
-      // Prefer atomic RPC that also syncs seller_avatar across products & reviews
-      const { error: rpcError } = await supabase.rpc('sync_or_clear_user_media', {
-        p_kind: purpose,
-        p_new_url: publicUrl,
+      // Atomic server RPC ONLY (users + products.seller_avatar + reviews).
+      // Never fall back to direct `products` writes and never purge old R2 media on failure.
+      await syncUserMediaViaRpc(supabase, {
+        kind: purpose,
+        newUrl: publicUrl,
+        previousUrl,
+        purgeOldMedia: (oldUrl, mediaKind) =>
+          purgeReplacedWebMedia(supabase, oldUrl, mediaKind),
       });
-
-      if (rpcError) {
-        const targetId = profile?.id || user.id;
-        const { error: dbError } = await supabase
-          .from('users')
-          .update({ ...patch, updated_at: new Date().toISOString() })
-          .eq('id', targetId);
-        if (dbError) throw dbError;
-        if (kind === 'avatar') {
-          await supabase
-            .from('products')
-            .update({ seller_avatar: publicUrl })
-            .eq('seller_id', targetId);
-        }
-      }
-
-      if (previousUrl && previousUrl !== publicUrl) {
-        await purgeReplacedWebMedia(supabase, previousUrl, purpose);
-      }
 
       setProfile((prev) => (prev ? ({ ...prev, ...patch } as ProfileRow) : prev));
     } catch (err: any) {

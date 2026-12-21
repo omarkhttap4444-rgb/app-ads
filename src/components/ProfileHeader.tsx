@@ -33,6 +33,7 @@ import {
 } from '@/lib/store-metadata';
 import { purgeReplacedWebMedia, uploadImageToR2 } from '@/lib/r2-upload';
 import { buildSafeProfileDetailsUpdate } from '@/lib/profile-update';
+import { syncUserMediaViaRpc } from '@/lib/user-media-sync';
 
 const GOVERNORATES = [
   'القاهرة',
@@ -195,29 +196,13 @@ export default function ProfileHeader({ store: initialStore, productsCount }: Pr
     try {
       const { publicUrl } = await uploadImageToR2(supabase, file, 'profile');
 
-      const { error: rpcError } = await supabase.rpc('sync_or_clear_user_media', {
-        p_kind: 'profile',
-        p_new_url: publicUrl,
+      await syncUserMediaViaRpc(supabase, {
+        kind: 'profile',
+        newUrl: publicUrl,
+        previousUrl,
+        purgeOldMedia: (oldUrl, mediaKind) =>
+          purgeReplacedWebMedia(supabase, oldUrl, mediaKind),
       });
-
-      if (rpcError) {
-        const { error: dbError } = await supabase
-          .from('users')
-          .update({
-            profile_image_url: publicUrl,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', store.id);
-        if (dbError) throw dbError;
-        await supabase
-          .from('products')
-          .update({ seller_avatar: publicUrl })
-          .eq('seller_id', store.id);
-      }
-
-      if (previousUrl && previousUrl !== publicUrl) {
-        await purgeReplacedWebMedia(supabase, previousUrl, 'profile');
-      }
 
       setStore((prev) => ({ ...prev, profile_image_url: publicUrl }));
       showToast('تم تحديث صورة الملف الشخصي بنجاح ✅', 'success');
@@ -246,25 +231,13 @@ export default function ProfileHeader({ store: initialStore, productsCount }: Pr
     try {
       const { publicUrl } = await uploadImageToR2(supabase, file, 'cover');
 
-      const { error: rpcError } = await supabase.rpc('sync_or_clear_user_media', {
-        p_kind: 'cover',
-        p_new_url: publicUrl,
+      await syncUserMediaViaRpc(supabase, {
+        kind: 'cover',
+        newUrl: publicUrl,
+        previousUrl,
+        purgeOldMedia: (oldUrl, mediaKind) =>
+          purgeReplacedWebMedia(supabase, oldUrl, mediaKind),
       });
-
-      if (rpcError) {
-        const { error: dbError } = await supabase
-          .from('users')
-          .update({
-            cover_image_url: publicUrl,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', store.id);
-        if (dbError) throw dbError;
-      }
-
-      if (previousUrl && previousUrl !== publicUrl) {
-        await purgeReplacedWebMedia(supabase, previousUrl, 'cover');
-      }
 
       setStore((prev) => ({ ...prev, cover_image_url: publicUrl }));
       showToast('تم تحديث صورة الغلاف بنجاح ✅', 'success');

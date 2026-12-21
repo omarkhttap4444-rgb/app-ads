@@ -120,7 +120,7 @@ test('getAdSenseClient retrieves client from env and trims it', () => {
   }
 });
 
-test('ads.txt and app-ads.txt exist and contain authorized publisher entry', () => {
+test('ads.txt and app-ads.txt exist and contain authorized publisher entries', () => {
   const adsPath = resolve(__dirname, '../../public/ads.txt');
   const appAdsPath = resolve(__dirname, '../../public/app-ads.txt');
 
@@ -130,11 +130,10 @@ test('ads.txt and app-ads.txt exist and contain authorized publisher entry', () 
   const adsContent = readFileSync(adsPath, 'utf8').trim();
   const appAdsContent = readFileSync(appAdsPath, 'utf8').trim();
 
-  const expectedLine = 'google.com, pub-6148113554332836, DIRECT, f08c47fec0942fa0';
+  const expectedWebLine = 'google.com, pub-4540596952854511, DIRECT, f08c47fec0942fa0';
 
-  assert.equal(adsContent, expectedLine);
-  assert.equal(appAdsContent, expectedLine);
-  assert.equal(adsContent, appAdsContent, 'ads.txt and app-ads.txt must have identical content');
+  assert.equal(adsContent, expectedWebLine);
+  assert.match(appAdsContent, /^appodeal\.com,\s*443537,\s*DIRECT$/m, 'app-ads.txt must authorize Appodeal for mobile app');
 });
 
 test('Publisher ID is NOT hardcoded in source code', () => {
@@ -147,7 +146,7 @@ test('Publisher ID is NOT hardcoded in source code', () => {
     resolve(__dirname, '../../src/app/mobiles/page.tsx'),
   ];
 
-  const publisherIdPattern = /pub-6148113554332836|ca-pub-6148113554332836/;
+  const publisherIdPattern = /pub-(6148113554332836|4540596952854511)/;
 
   for (const file of filesToCheck) {
     if (existsSync(file)) {
