@@ -193,6 +193,32 @@ function parseCustomSections(rawValue: unknown): RawCustomSection[] {
   return sections.sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
+/**
+ * Strips oversized inline `data:audio/` / `data:image/` blobs from card specifications
+ * before Next.js RSC/HTML serialization so homepage payloads stay fast and lean.
+ */
+function sanitizeHomeProduct(product: HomeProduct): HomeProduct {
+  const specs = product.specifications;
+  if (!specs || typeof specs !== 'object') return product;
+
+  let changed = false;
+  const cleaned: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(specs)) {
+    if (
+      typeof value === 'string' &&
+      (value.startsWith('data:audio/') ||
+        value.startsWith('data:image/') ||
+        value.length > 2000)
+    ) {
+      changed = true;
+      continue;
+    }
+    cleaned[key] = value;
+  }
+
+  return changed ? { ...product, specifications: cleaned } : product;
+}
+
 async function fetchHomeFeedUncached(country: SupportedCountry): Promise<HomeFeedData> {
   const isSaudi = country === 'SA';
 
@@ -287,15 +313,18 @@ async function fetchHomeFeedUncached(country: SupportedCountry): Promise<HomeFee
 
   const latestProducts = ((latestResult.data ?? []) as HomeProduct[])
     .filter((p) => matchesCountry(p.location, isSaudi))
-    .slice(0, 20);
+    .slice(0, 20)
+    .map(sanitizeHomeProduct);
 
   const trendingProducts = ((trendingResult.data ?? []) as HomeProduct[])
     .filter((p) => matchesCountry(p.location, isSaudi))
-    .slice(0, 10);
+    .slice(0, 10)
+    .map(sanitizeHomeProduct);
 
   const storeProducts = ((storeProductsResult.data ?? []) as HomeProduct[])
     .filter((p) => matchesCountry(p.location, isSaudi))
-    .slice(0, 10);
+    .slice(0, 10)
+    .map(sanitizeHomeProduct);
 
   const cinematicAds = (cinematicAdsResult.data as CinematicAd[] | null) ?? [];
 
@@ -349,7 +378,7 @@ async function fetchHomeFeedUncached(country: SupportedCountry): Promise<HomeFee
       .in('id', Array.from(missingIds))
       .order('position', { referencedTable: 'product_images', ascending: true });
     for (const row of (extraRows ?? []) as HomeProduct[]) {
-      if (row?.id) knownProductsMap.set(row.id, row);
+      if (row?.id) knownProductsMap.set(row.id, sanitizeHomeProduct(row));
     }
   }
 
@@ -460,6 +489,6 @@ async function fetchHomeFeedUncached(country: SupportedCountry): Promise<HomeFee
  */
 export const getCachedHomeData = unstable_cache(
   async (country: SupportedCountry) => fetchHomeFeedUncached(country),
-  ['souqphone-home-feed-v3'],
-  { revalidate: 120, tags: ['home-feed'] },
+  ['souqphone-home-feed-v4'],
+  { revalidate: 600, tags: ['home-feed'] },
 );

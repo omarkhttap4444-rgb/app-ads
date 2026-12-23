@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   evaluateEdgeCacheRequest,
   isCacheableEdgeResponse,
+  stripTrackingQueryParams,
 } from '../../src/lib/edge-cache-policy';
 
 function check(urlStr: string, overrides: Partial<Parameters<typeof evaluateEdgeCacheRequest>[0]> = {}) {
@@ -24,29 +25,52 @@ function check(urlStr: string, overrides: Partial<Parameters<typeof evaluateEdge
 test('allows public anonymous pages and sitemaps with safe TTLs', () => {
   assert.deepEqual(check('https://souqphone.com/'), {
     cacheable: true,
-    ttlSeconds: 180,
-    staleWhileRevalidateSeconds: 300,
+    ttlSeconds: 600,
+    staleWhileRevalidateSeconds: 900,
   });
   assert.deepEqual(check('https://souqphone.com/mobiles/iphone-15-pro-max'), {
     cacheable: true,
-    ttlSeconds: 300,
-    staleWhileRevalidateSeconds: 600,
+    ttlSeconds: 1800,
+    staleWhileRevalidateSeconds: 1800,
   });
   assert.deepEqual(check('https://souqphone.com/mobiles?brand=Apple&location=%D8%A7%D9%84%D9%82%D8%A7%D9%87%D8%B1%D8%A9'), {
     cacheable: true,
-    ttlSeconds: 180,
-    staleWhileRevalidateSeconds: 300,
+    ttlSeconds: 600,
+    staleWhileRevalidateSeconds: 900,
   });
   assert.deepEqual(check('https://souqphone.com/store/user-123'), {
     cacheable: true,
-    ttlSeconds: 300,
-    staleWhileRevalidateSeconds: 600,
+    ttlSeconds: 900,
+    staleWhileRevalidateSeconds: 900,
   });
   assert.deepEqual(check('https://souqphone.com/sitemaps/collections.xml'), {
     cacheable: true,
-    ttlSeconds: 3600,
-    staleWhileRevalidateSeconds: 300,
+    ttlSeconds: 7200,
+    staleWhileRevalidateSeconds: 1800,
   });
+});
+
+test('strips tracking query params (fbclid, utm_*, gclid) and allows HEAD requests to hit edge cache', () => {
+  assert.equal(
+    stripTrackingQueryParams(new URL('https://souqphone.com/?fbclid=abc&utm_source=facebook')).toString(),
+    'https://souqphone.com/',
+  );
+  assert.equal(
+    stripTrackingQueryParams(new URL('https://souqphone.com/mobiles?location=Cairo&utm_medium=cpc&brand=Apple')).toString(),
+    'https://souqphone.com/mobiles?brand=Apple&location=Cairo',
+  );
+  assert.equal(
+    check('https://souqphone.com/?fbclid=test123&utm_campaign=launch').cacheable,
+    true,
+  );
+  assert.equal(
+    check('https://souqphone.com/mobiles/iphone-15?utm_source=whatsapp').cacheable,
+    true,
+  );
+  assert.equal(
+    check('https://souqphone.com/', { method: 'HEAD' }).cacheable,
+    true,
+  );
 });
 
 test('always bypasses private routes, auth cookies, RSC navigations, and free-text search', () => {

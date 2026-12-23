@@ -41,6 +41,46 @@ const STATIC_PUBLIC_PREFIXES = [
   '/help',
 ] as const;
 
+const TRACKING_QUERY_PARAMS = new Set([
+  'fbclid',
+  'gclid',
+  'gbraid',
+  'wbraid',
+  'msclkid',
+  'ttclid',
+  'yclid',
+  'mc_cid',
+  'mc_eid',
+  'igshid',
+  'si',
+  'ref',
+  'spm',
+]);
+
+/**
+ * Strips ad/social tracking parameters (`fbclid`, `utm_*`, `gclid`, etc.) and sorts
+ * remaining query parameters deterministically so shared links hit Edge Cache instead
+ * of triggering duplicate SSR + Supabase bursts.
+ */
+export function stripTrackingQueryParams(url: URL): URL {
+  const clean = new URL(url.toString());
+  clean.hash = '';
+  const kept: Array<[string, string]> = [];
+  for (const [key, value] of clean.searchParams.entries()) {
+    const lower = key.toLowerCase();
+    if (lower.startsWith('utm_') || TRACKING_QUERY_PARAMS.has(lower)) {
+      continue;
+    }
+    kept.push([key, value]);
+  }
+  kept.sort((a, b) => (a[0] === b[0] ? a[1].localeCompare(b[1]) : a[0].localeCompare(b[0])));
+  clean.search = '';
+  for (const [k, v] of kept) {
+    clean.searchParams.append(k, v);
+  }
+  return clean;
+}
+
 export function evaluateEdgeCacheRequest(params: {
   method: string;
   url: URL;
@@ -52,7 +92,7 @@ export function evaluateEdgeCacheRequest(params: {
   nextActionHeader: string | null;
   bypassHeader: string | null;
 }): EdgeCacheDecision {
-  if (params.method !== 'GET') {
+  if (params.method !== 'GET' && params.method !== 'HEAD') {
     return { cacheable: false, reason: 'non_get' };
   }
   if (params.bypassHeader) {
@@ -75,7 +115,8 @@ export function evaluateEdgeCacheRequest(params: {
     return { cacheable: false, reason: 'supabase_auth_cookie' };
   }
 
-  const rawPath = params.url.pathname || '/';
+  const cleanUrl = stripTrackingQueryParams(params.url);
+  const rawPath = cleanUrl.pathname || '/';
   const pathname = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
 
   for (const prefix of PRIVATE_PREFIXES) {
@@ -84,49 +125,49 @@ export function evaluateEdgeCacheRequest(params: {
     }
   }
 
-  // Sitemaps & robots: high bot volume, safe 1h cache
+  // Sitemaps & robots: high bot volume, safe 2h cache
   if (pathname === '/sitemap.xml' || pathname.startsWith('/sitemaps/')) {
-    return { cacheable: true, ttlSeconds: 3600, staleWhileRevalidateSeconds: 300 };
+    return { cacheable: true, ttlSeconds: 7200, staleWhileRevalidateSeconds: 1800 };
   }
 
   // Homepage
   if (pathname === '/') {
-    if (params.url.search) {
+    if (cleanUrl.search) {
       return { cacheable: false, reason: 'home_with_query' };
     }
-    return { cacheable: true, ttlSeconds: 180, staleWhileRevalidateSeconds: 300 };
+    return { cacheable: true, ttlSeconds: 600, staleWhileRevalidateSeconds: 900 };
   }
 
   // Product detail pages (/mobiles/<slug>)
   if (pathname.startsWith('/mobiles/') && pathname !== '/mobiles/add') {
-    if (params.url.search) {
+    if (cleanUrl.search) {
       return { cacheable: false, reason: 'product_with_query' };
     }
-    return { cacheable: true, ttlSeconds: 300, staleWhileRevalidateSeconds: 600 };
+    return { cacheable: true, ttlSeconds: 1800, staleWhileRevalidateSeconds: 1800 };
   }
 
   // Mobiles catalog & SEO facet landings (skip arbitrary free-text search `q=`)
   if (pathname === '/mobiles') {
-    if (params.url.searchParams.has('q') || params.url.searchParams.has('search')) {
+    if (cleanUrl.searchParams.has('q') || cleanUrl.searchParams.has('search')) {
       return { cacheable: false, reason: 'free_text_search' };
     }
-    return { cacheable: true, ttlSeconds: 180, staleWhileRevalidateSeconds: 300 };
+    return { cacheable: true, ttlSeconds: 600, staleWhileRevalidateSeconds: 900 };
   }
 
   // Stores directory & public store profiles
   if (pathname === '/stores' || pathname.startsWith('/store/')) {
-    return { cacheable: true, ttlSeconds: 300, staleWhileRevalidateSeconds: 600 };
+    return { cacheable: true, ttlSeconds: 900, staleWhileRevalidateSeconds: 900 };
   }
 
   // Maintenance directory & center profiles
   if (pathname === '/maintenance' || pathname.startsWith('/maintenance/')) {
-    return { cacheable: true, ttlSeconds: 600, staleWhileRevalidateSeconds: 600 };
+    return { cacheable: true, ttlSeconds: 1800, staleWhileRevalidateSeconds: 1800 };
   }
 
   // Static informational & help pages
   for (const prefix of STATIC_PUBLIC_PREFIXES) {
     if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
-      return { cacheable: true, ttlSeconds: 1800, staleWhileRevalidateSeconds: 1800 };
+      return { cacheable: true, ttlSeconds: 7200, staleWhileRevalidateSeconds: 3600 };
     }
   }
 

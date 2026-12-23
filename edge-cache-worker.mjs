@@ -2,15 +2,15 @@ import openNextWorker from './.open-next/worker.js';
 import {
   evaluateEdgeCacheRequest,
   isCacheableEdgeResponse,
+  stripTrackingQueryParams,
 } from './src/lib/edge-cache-policy';
 
 function buildCacheKey(requestUrl) {
-  const keyUrl = new URL(requestUrl.toString());
-  keyUrl.hash = '';
-  return new Request(keyUrl.toString(), { method: 'GET' });
+  const cleanUrl = stripTrackingQueryParams(new URL(requestUrl.toString()));
+  return new Request(cleanUrl.toString(), { method: 'GET' });
 }
 
-function withCacheStatusHeader(response, status, isHtmlHit = false) {
+function withCacheStatusHeader(response, status, isHtmlHit = false, isHead = false) {
   const headers = new Headers(response.headers);
   headers.set('X-Souq-Edge-Cache', status);
   if (isHtmlHit) {
@@ -18,7 +18,7 @@ function withCacheStatusHeader(response, status, isHtmlHit = false) {
     // while Cloudflare Edge caches.default continues serving HIT for the full s-maxage TTL.
     headers.set('Cache-Control', 'private, no-cache, must-revalidate');
   }
-  return new Response(response.body, {
+  return new Response(isHead ? null : response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
@@ -45,6 +45,7 @@ const worker = {
       return withCacheStatusHeader(response, 'BYPASS');
     }
 
+    const isHead = request.method === 'HEAD';
     const cache = typeof caches !== 'undefined' ? caches.default : undefined;
     const cacheKey = buildCacheKey(url);
 
@@ -53,7 +54,7 @@ const worker = {
         const cached = await cache.match(cacheKey);
         if (cached) {
           const ct = (cached.headers.get('content-type') || '').toLowerCase();
-          return withCacheStatusHeader(cached, 'HIT', ct.includes('text/html'));
+          return withCacheStatusHeader(cached, 'HIT', ct.includes('text/html'), isHead);
         }
       } catch {
         // Ignore transient cache lookup errors and fall through to origin.
@@ -61,12 +62,14 @@ const worker = {
     }
 
     const originResponse = await openNextWorker.fetch(request, env, ctx);
-    const canStore = isCacheableEdgeResponse({
-      status: originResponse.status,
-      setCookieHeader: originResponse.headers.get('set-cookie'),
-      cacheControlHeader: originResponse.headers.get('cache-control'),
-      contentTypeHeader: originResponse.headers.get('content-type'),
-    });
+    const canStore =
+      !isHead &&
+      isCacheableEdgeResponse({
+        status: originResponse.status,
+        setCookieHeader: originResponse.headers.get('set-cookie'),
+        cacheControlHeader: originResponse.headers.get('cache-control'),
+        contentTypeHeader: originResponse.headers.get('content-type'),
+      });
 
     if (cache && canStore) {
       const cacheHeaders = new Headers(originResponse.headers);
