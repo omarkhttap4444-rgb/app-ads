@@ -43,6 +43,11 @@ test('allows public anonymous pages and sitemaps with safe TTLs', () => {
     ttlSeconds: 900,
     staleWhileRevalidateSeconds: 900,
   });
+  assert.deepEqual(check('https://souqphone.com/maintenance?area=%D8%A7%D9%84%D9%85%D8%B9%D8%A7%D8%AF%D9%8A'), {
+    cacheable: true,
+    ttlSeconds: 1800,
+    staleWhileRevalidateSeconds: 1800,
+  });
   assert.deepEqual(check('https://souqphone.com/sitemaps/collections.xml'), {
     cacheable: true,
     ttlSeconds: 7200,
@@ -91,6 +96,10 @@ test('always bypasses private routes, auth cookies, RSC navigations, and free-te
   );
   assert.equal(
     check('https://souqphone.com/mobiles?q=iphone').cacheable,
+    false,
+  );
+  assert.equal(
+    check('https://souqphone.com/maintenance?q=iphone').cacheable,
     false,
   );
   assert.equal(

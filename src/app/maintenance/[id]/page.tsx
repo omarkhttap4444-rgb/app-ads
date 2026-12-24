@@ -42,9 +42,18 @@ function isAllowedImageUrl(url?: string | null): boolean {
   }
 }
 
+function safeDecodeId(rawId: string): string | null {
+  try {
+    return decodeURIComponent(rawId).trim();
+  } catch {
+    return null;
+  }
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const center = await getCachedMaintenanceCenterById(decodeURIComponent(id));
+  const decodedId = safeDecodeId(id);
+  const center = decodedId ? await getCachedMaintenanceCenterById(decodedId) : null;
   if (!center) {
     return { title: 'مركز الصيانة غير موجود', robots: { index: false, follow: false } };
   }
@@ -63,7 +72,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .join(' ')
     .slice(0, 160);
 
-  const ogImage = center.cover_url || center.gallery_images[0] || absoluteUrl('/og.png');
+  const ogImage = isAllowedImageUrl(center.cover_url)
+    ? center.cover_url!
+    : isAllowedImageUrl(center.gallery_images[0])
+      ? center.gallery_images[0]
+      : absoluteUrl('/og.png');
   const canonical = `/maintenance/${encodeURIComponent(center.id)}`;
 
   return {
@@ -85,8 +98,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function MaintenanceCenterDetailPage({ params }: Props) {
   const { id } = await params;
-  const center = await getCachedMaintenanceCenterById(decodeURIComponent(id));
+  const decodedId = safeDecodeId(id);
+  if (!decodedId) notFound();
+  const center = await getCachedMaintenanceCenterById(decodedId);
   if (!center) notFound();
+
+  const validWarranty =
+    center.warranty_text && center.warranty_text.trim() !== 'بدون ضمان'
+      ? center.warranty_text.trim()
+      : null;
 
   const coverSrc = isAllowedImageUrl(center.cover_url)
     ? center.cover_url!
@@ -205,7 +225,7 @@ export default async function MaintenanceCenterDetailPage({ params }: Props) {
                   </div>
                   <p className="mt-1 flex items-center gap-1 text-xs font-bold text-emerald-100">
                     <MapPin className="h-3.5 w-3.5 text-amber-300" />
-                    {[center.area_name_ar, center.landmark_or_mall, center.governorate]
+                    {[center.area_name_ar, center.hub_name_ar || center.landmark_or_mall, center.governorate]
                       .filter(Boolean)
                       .join(' • ')}
                   </p>
@@ -213,10 +233,10 @@ export default async function MaintenanceCenterDetailPage({ params }: Props) {
               </div>
 
               {center.average_rating > 0 && (
-                <div className="hidden shrink-0 items-center gap-1.5 rounded-2xl bg-black/55 px-3 py-2 text-amber-300 backdrop-blur-md sm:flex">
+                <div className="flex shrink-0 items-center gap-1.5 rounded-2xl bg-black/55 px-2.5 py-1.5 text-amber-300 backdrop-blur-md sm:px-3 sm:py-2">
                   <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                  <span className="text-sm font-black">{center.average_rating.toFixed(1)}</span>
-                  <span className="text-[11px] font-bold text-white/80">({center.reviews_count})</span>
+                  <span className="text-xs font-black sm:text-sm">{center.average_rating.toFixed(1)}</span>
+                  <span className="text-[10px] font-bold text-white/80 sm:text-[11px]">({center.reviews_count})</span>
                 </div>
               )}
             </div>
@@ -278,9 +298,9 @@ export default async function MaintenanceCenterDetailPage({ params }: Props) {
                   الضمان ومزايا الخدمة
                 </h2>
                 <div className="mt-2.5 flex flex-wrap gap-2">
-                  {center.warranty_text && (
+                  {validWarranty && (
                     <span className="rounded-xl bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                      {center.warranty_text}
+                      {validWarranty}
                     </span>
                   )}
                   {center.service_perks.map((perk) => (
@@ -291,7 +311,7 @@ export default async function MaintenanceCenterDetailPage({ params }: Props) {
                       {PERK_LABELS_AR[perk] ?? perk}
                     </span>
                   ))}
-                  {!center.warranty_text && center.service_perks.length === 0 && (
+                  {!validWarranty && center.service_perks.length === 0 && (
                     <span className="text-xs font-semibold text-[#6b7280]">
                       تواصل مع المركز للتفاصيل والضمان المتاح
                     </span>
@@ -306,6 +326,18 @@ export default async function MaintenanceCenterDetailPage({ params }: Props) {
                 <h2 className="text-sm font-black text-[#18201c] dark:text-white">نبذة عن المركز</h2>
                 <p className="mt-2 whitespace-pre-line text-xs font-medium leading-7 text-[#4b5563] dark:text-[#cbd5e1] sm:text-sm">
                   {center.center_bio}
+                </p>
+              </section>
+            )}
+
+            {/* Available Spare Parts */}
+            {center.available_spare_parts && (
+              <section className="mt-6 rounded-2xl border border-[#edf1ee] bg-[#fafcfb] p-4 dark:border-[#262c31] dark:bg-[#1e2328]">
+                <h2 className="text-sm font-black text-[#18201c] dark:text-white">
+                  قطع الغيار المتوفرة بالمركز
+                </h2>
+                <p className="mt-2 whitespace-pre-line text-xs font-semibold leading-6 text-[#4b5563] dark:text-[#cbd5e1] sm:text-sm">
+                  {center.available_spare_parts}
                 </p>
               </section>
             )}

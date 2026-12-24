@@ -327,7 +327,7 @@ function createFixtureStore(): FixtureStore {
   return { centers, areas, specialties, links, forceErrorOnId: 'invalid-uuid' };
 }
 
-test('1.1: single-center query matches directory across all 28 fields, SEO, JsonLd and cuts scanned rows drastically', async () => {
+test('1.1: single-center query matches directory across all 29 fields, SEO, JsonLd and cuts scanned rows drastically', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (() => {
     throw new Error('Network call forbidden in isolated mock test');
@@ -346,8 +346,8 @@ test('1.1: single-center query matches directory across all 28 fields, SEO, Json
     assert.ok(fromDirectory, 'directory must include center');
     assert.ok(fromSingle, 'single-center query must return center');
 
-    // Verify ALL 28 PublicMaintenanceCenter fields match identically
-    assert.equal(Object.keys(fromSingle).length, 28);
+    // Verify ALL 29 PublicMaintenanceCenter fields match identically
+    assert.equal(Object.keys(fromSingle).length, 29);
     assert.deepEqual(fromSingle, fromDirectory);
 
     // Verify SEO metadata & JsonLd projections match 100%
@@ -446,7 +446,8 @@ test('1.1: maintenance-data.ts wires React.cache + unstable_cache to fetchMainte
   const pageSource = readFileSync('src/app/maintenance/[id]/page.tsx', 'utf8');
   assert.match(pageSource, /generateMetadata/);
   assert.match(pageSource, /<JsonLd\s+data=\{localBusinessSchema\}\s*\/>/);
-  assert.match(pageSource, /getCachedMaintenanceCenterById\(decodeURIComponent\(id\)\)/);
+  assert.match(pageSource, /safeDecodeId\(id\)/);
+  assert.match(pageSource, /getCachedMaintenanceCenterById\(decodedId\)/);
 });
 
 test('Fix #4 (Real SDK): 5xx and network errors throw MaintenanceQueryError instead of returning cacheable null/404', async () => {

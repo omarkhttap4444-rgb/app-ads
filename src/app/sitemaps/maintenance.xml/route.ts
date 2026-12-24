@@ -14,6 +14,13 @@ export async function GET() {
 
   if (error) {
     console.error('[maintenance sitemap] failed:', error.message);
+    return new Response('<?xml version="1.0" encoding="UTF-8"?><error>Service Unavailable</error>', {
+      status: 503,
+      headers: {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+    });
   }
 
   const rows = (data ?? []) as Array<{ id: string; updated_at?: string | null }>;

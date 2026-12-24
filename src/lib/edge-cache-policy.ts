@@ -159,8 +159,11 @@ export function evaluateEdgeCacheRequest(params: {
     return { cacheable: true, ttlSeconds: 900, staleWhileRevalidateSeconds: 900 };
   }
 
-  // Maintenance directory & center profiles
+  // Maintenance directory & center profiles (skip arbitrary free-text search `q=`)
   if (pathname === '/maintenance' || pathname.startsWith('/maintenance/')) {
+    if (cleanUrl.searchParams.has('q') || cleanUrl.searchParams.has('search')) {
+      return { cacheable: false, reason: 'free_text_search' };
+    }
     return { cacheable: true, ttlSeconds: 1800, staleWhileRevalidateSeconds: 1800 };
   }
 

@@ -33,29 +33,48 @@ export async function generateMetadata({
   searchParams: SearchParams;
 }): Promise<Metadata> {
   const params = await searchParams;
-  const areaFilter = (params.area ?? '').trim();
+  const rawAreaFilter = (params.area ?? '').trim();
   const hasDynamicQuery = Boolean((params.q ?? '').trim() || (params.specialty ?? '').trim());
 
-  const title = areaFilter
-    ? `مراكز صيانة موبايلات في ${areaFilter} - القاهرة | دليل ${SITE_NAME}`
+  let matchedAreaName: string | null = null;
+  if (rawAreaFilter) {
+    try {
+      const { areas } = await getCachedMaintenanceDirectory();
+      const found = areas.find((a) => a.name_ar.trim() === rawAreaFilter);
+      if (found) matchedAreaName = found.name_ar.trim();
+    } catch {
+      matchedAreaName = null;
+    }
+  }
+
+  const isUnknownAreaParam = Boolean(rawAreaFilter && !matchedAreaName);
+  const title = matchedAreaName
+    ? `مراكز صيانة موبايلات في ${matchedAreaName} - القاهرة | دليل ${SITE_NAME}`
     : `دليل مراكز صيانة الموبايلات المعتمدة في القاهرة | ${SITE_NAME}`;
-  const description = areaFilter
-    ? `تصفح أفضل مراكز صيانة الهواتف المعتمدة في ${areaFilter} بالقاهرة. تغيير شاشات، بوردة، بطاريات أصلية، ضمان حقيقي وتواصل مباشر بدون وسيط.`
+  const description = matchedAreaName
+    ? `تصفح أفضل مراكز صيانة الهواتف المعتمدة في ${matchedAreaName} بالقاهرة. تغيير شاشات، بوردة، بطاريات أصلية، ضمان حقيقي وتواصل مباشر بدون وسيط.`
     : 'أكبر دليل موثق لمراكز صيانة الموبايلات في القاهرة (شارع عبد العزيز، مدينة نصر، المعادي، مصر الجديدة وغيرها). قارن التقييمات والضمان وتواصل مباشرة.';
 
   return {
     title: { absolute: title },
     description,
     alternates: {
-      canonical: areaFilter
-        ? `/maintenance?area=${encodeURIComponent(areaFilter)}`
+      canonical: matchedAreaName
+        ? `/maintenance?area=${encodeURIComponent(matchedAreaName)}`
         : '/maintenance',
     },
-    robots: hasDynamicQuery ? { index: false, follow: true } : INDEXABLE_ROBOTS,
+    robots:
+      hasDynamicQuery || isUnknownAreaParam
+        ? { index: false, follow: true }
+        : INDEXABLE_ROBOTS,
     openGraph: {
       title,
       description,
-      url: absoluteUrl('/maintenance'),
+      url: absoluteUrl(
+        matchedAreaName
+          ? `/maintenance?area=${encodeURIComponent(matchedAreaName)}`
+          : '/maintenance',
+      ),
       siteName: SITE_NAME,
       locale: 'ar_EG',
       type: 'website',
@@ -90,13 +109,18 @@ export default async function MaintenanceDirectoryPage({
   const textQuery = (params.q ?? '').trim().toLowerCase();
 
   const { centers, areas, specialties } = await getCachedMaintenanceDirectory();
+  const matchedArea = areaQuery
+    ? areas.find((a) => a.name_ar.trim() === areaQuery) ?? null
+    : null;
 
   const filtered = centers.filter((c) => {
     if (areaQuery) {
-      const areaHit =
-        (c.area_name_ar ?? '').includes(areaQuery) ||
-        c.detailed_address.includes(areaQuery) ||
-        (c.landmark_or_mall ?? '').includes(areaQuery);
+      const areaHit = matchedArea
+        ? c.area_id === matchedArea.id ||
+          (c.area_name_ar ?? '').trim() === matchedArea.name_ar.trim()
+        : (c.area_name_ar ?? '').trim() === areaQuery ||
+          (c.hub_name_ar ?? '').includes(areaQuery) ||
+          (c.landmark_or_mall ?? '').includes(areaQuery);
       if (!areaHit) return false;
     }
     if (specialtyQuery) {
@@ -109,6 +133,7 @@ export default async function MaintenanceDirectoryPage({
       const haystack = [
         c.name,
         c.area_name_ar ?? '',
+        c.hub_name_ar ?? '',
         c.landmark_or_mall ?? '',
         c.detailed_address,
         c.center_bio ?? '',
@@ -160,8 +185,8 @@ export default async function MaintenanceDirectoryPage({
                 دليل الصيانة المعتمد — القاهرة
               </span>
               <h1 className="mt-2.5 text-xl font-black sm:text-2xl md:text-3xl">
-                {areaQuery
-                  ? `مراكز صيانة الموبايلات في ${areaQuery}`
+                {matchedArea
+                  ? `مراكز صيانة الموبايلات في ${matchedArea.name_ar}`
                   : 'دليل مراكز صيانة الموبايلات المعتمدة في القاهرة'}
               </h1>
               <p className="mt-1.5 max-w-2xl text-xs font-semibold text-emerald-50/90 sm:text-sm">
@@ -339,7 +364,7 @@ export default async function MaintenanceDirectoryPage({
                           </h2>
                           <p className="flex items-center gap-1 truncate text-[11px] font-bold text-emerald-100">
                             <MapPin className="h-3 w-3 shrink-0 text-amber-300" />
-                            {[center.area_name_ar, center.landmark_or_mall]
+                            {[center.area_name_ar, center.hub_name_ar || center.landmark_or_mall]
                               .filter(Boolean)
                               .join(' • ') || center.governorate}
                           </p>

@@ -18,6 +18,7 @@ export type PublicMaintenanceCenter = {
   area_id: string;
   governorate: string;
   area_name_ar: string | null;
+  hub_name_ar: string | null;
   landmark_or_mall: string | null;
   detailed_address: string;
   latitude: number | null;
@@ -179,6 +180,7 @@ export function mapCenterRow(
     area_id: areaId,
     governorate: area?.governorate || String(row.governorate ?? 'القاهرة'),
     area_name_ar: area?.name_ar || (row.area_name_ar ? String(row.area_name_ar) : null),
+    hub_name_ar: row.hub_name_ar ? String(row.hub_name_ar).trim() : null,
     landmark_or_mall: row.landmark_or_mall ? String(row.landmark_or_mall).trim() : null,
     detailed_address: String(row.detailed_address ?? '').trim(),
     latitude: typeof row.latitude === 'number' ? row.latitude : null,
