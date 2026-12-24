@@ -184,6 +184,7 @@ export default async function Home() {
             <div className="flex shrink-0 items-center gap-2">
               <Link
                 href="/mobiles/add"
+                prefetch={false}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#079447] px-3.5 py-2 text-xs font-black text-white shadow-sm transition hover:bg-[#067c3b]"
               >
                 <Plus className="h-4 w-4" />
@@ -301,15 +302,15 @@ export default async function Home() {
 
         {/* Quick Filter Navigation */}
         <nav className="mt-4 grid grid-cols-[1fr_1fr_1.55fr] gap-2.5 md:mx-auto md:max-w-3xl md:gap-4" aria-label="تصفية سريعة">
-          <Link href={mobilesHref({ condition: 'مستعمل' })} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-[#eef0ef] px-3 text-xs font-black text-[#5f6368] transition hover:bg-[#e6e9e7] dark:bg-[#252525] dark:text-[#d3d3d3] dark:hover:bg-[#2d2d2d] md:text-sm">
+          <Link href={mobilesHref({ condition: 'مستعمل' })} prefetch={false} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-[#eef0ef] px-3 text-xs font-black text-[#5f6368] transition hover:bg-[#e6e9e7] dark:bg-[#252525] dark:text-[#d3d3d3] dark:hover:bg-[#2d2d2d] md:text-sm">
             <History className="h-5 w-5" />
             مستعمل
           </Link>
-          <Link href={mobilesHref({ condition: 'جديد' })} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-[#eef0ef] px-3 text-xs font-black text-[#5f6368] transition hover:bg-[#e6e9e7] dark:bg-[#252525] dark:text-[#d3d3d3] dark:hover:bg-[#2d2d2d] md:text-sm">
+          <Link href={mobilesHref({ condition: 'جديد' })} prefetch={false} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-[#eef0ef] px-3 text-xs font-black text-[#5f6368] transition hover:bg-[#e6e9e7] dark:bg-[#252525] dark:text-[#d3d3d3] dark:hover:bg-[#2d2d2d] md:text-sm">
             <BadgeCheck className="h-5 w-5 fill-current" />
             جديد
           </Link>
-          <Link href={mobilesHref()} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#ff8a22] to-[#ff6d34] px-3 text-xs font-black text-white shadow-[0_12px_24px_-14px_rgba(255,109,52,0.8)] transition hover:brightness-105 md:text-sm">
+          <Link href={mobilesHref()} prefetch={false} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#ff8a22] to-[#ff6d34] px-3 text-xs font-black text-white shadow-[0_12px_24px_-14px_rgba(255,109,52,0.8)] transition hover:brightness-105 md:text-sm">
             <Sparkles className="h-5 w-5" />
             تصفح سريع
             <Grid2X2 className="h-5 w-5 fill-white" />
@@ -327,7 +328,7 @@ export default async function Home() {
                 اختار القسم ووصل لإعلانك بسرعة
               </p>
             </div>
-            <Link href={mobilesHref()} className="flex items-center gap-1 text-[10px] font-black text-[#079447] md:text-xs">
+            <Link href={mobilesHref()} prefetch={false} className="flex items-center gap-1 text-[10px] font-black text-[#079447] md:text-xs">
               عرض الكل
               <ChevronLeft className="h-4 w-4" />
             </Link>
@@ -337,7 +338,7 @@ export default async function Home() {
               const rawSrc = getCategoryImageUrl(category.name, category.icon_url);
               const safeSrc = isNextImageSafeSrc(rawSrc) ? rawSrc : '/categories/tf.jpg';
               return (
-                <Link key={category.id} href={mobilesHref({ category: category.name })} className="group flex w-[76px] shrink-0 flex-col items-center gap-2 md:w-[92px]">
+                <Link key={category.id} href={mobilesHref({ category: category.name })} prefetch={false} className="group flex w-[76px] shrink-0 flex-col items-center gap-2 md:w-[92px]">
                   <span className="h-[66px] w-[66px] overflow-hidden rounded-full border-2 border-[#e7e9ec] bg-[#f3f5f4] p-1 transition group-hover:border-[#61cf8f] dark:border-[#343434] dark:bg-[#242424] md:h-[76px] md:w-[76px]">
                     <Image
                       src={safeSrc}
@@ -382,6 +383,7 @@ export default async function Home() {
 
               <Link
                 href="/stores"
+                prefetch={false}
                 className="flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-black text-[#079447] shadow-sm transition hover:bg-[#eaf6ef] dark:bg-[#1a3326] dark:text-[#6ee7b7]"
               >
                 دليل المتاجر
@@ -423,7 +425,7 @@ export default async function Home() {
                 إعلانات جديدة من مستخدمين حقيقيين
               </p>
             </div>
-            <Link href={mobilesHref()} className="flex items-center gap-1 text-[10px] font-black text-[#079447] md:text-xs">
+            <Link href={mobilesHref()} prefetch={false} className="flex items-center gap-1 text-[10px] font-black text-[#079447] md:text-xs">
               عرض المزيد
               <ChevronLeft className="h-4 w-4" />
             </Link>
@@ -483,7 +485,7 @@ export default async function Home() {
                   </p>
                 </div>
               </div>
-              <Link href={mobilesHref({ sort: 'popular' })} className="flex items-center gap-1 text-[10px] font-black text-[#079447] md:text-xs">
+              <Link href={mobilesHref({ sort: 'popular' })} prefetch={false} className="flex items-center gap-1 text-[10px] font-black text-[#079447] md:text-xs">
                 عرض الكل
                 <ChevronLeft className="h-4 w-4" />
               </Link>
@@ -515,6 +517,7 @@ export default async function Home() {
               <Link
                 key={region}
                 href={buildMobilesLandingPath({ location: region, country: isSaudi ? 'SA' : 'EG' })}
+                prefetch={false}
                 className="rounded-full border border-[#dfe6e2] bg-[#f8faf9] px-3 py-2 text-[10px] font-black text-[#56605b] transition hover:border-[#8dd9ac] hover:bg-[#effcf4] hover:text-[#078b43] dark:border-[#3a3a3a] dark:bg-[#242424] dark:text-[#d0d0d0]"
               >
                 موبايلات في {region}
@@ -553,7 +556,7 @@ export default async function Home() {
               انشر إعلانك مجانًا وتواصل مع المشترين مباشرة
             </p>
           </div>
-          <Link href="/mobiles/add" className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-3 text-xs font-black text-[#087d3d] shadow-lg md:mt-0 md:text-sm">
+          <Link href="/mobiles/add" prefetch={false} className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-3 text-xs font-black text-[#087d3d] shadow-lg md:mt-0 md:text-sm">
             <Plus className="h-5 w-5" />
             انشر إعلانك الآن
           </Link>

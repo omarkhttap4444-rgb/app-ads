@@ -472,7 +472,7 @@ export default async function MobilesPage(props: Props) {
       {isIndexableCollection && <JsonLd data={breadcrumbJsonLd} />}
       <div className="container mx-auto max-w-7xl px-3 py-4 sm:px-4 sm:py-6 md:py-8">
         <nav className="mb-3 flex items-center gap-1.5 text-[11px] font-bold text-[#7c858a]" aria-label="مسار الصفحة">
-          <Link href="/" className="transition hover:text-[#078b43]">الرئيسية</Link>
+          <Link href="/" prefetch={false} className="transition hover:text-[#078b43]">الرئيسية</Link>
           <ChevronLeft className="h-3.5 w-3.5" />
           <span aria-current="page">{collectionName}</span>
         </nav>
@@ -488,7 +488,7 @@ export default async function MobilesPage(props: Props) {
               )}
               <nav className="mt-2 flex items-center gap-1 rounded-full bg-[#f1f4f2] p-1 dark:bg-[#292929]" aria-label="اختيار البلد">
                 <Link
-                  href={getCollectionPath(category, 'EG')}
+                  href={getCollectionPath(category, 'EG')} prefetch={false}
                   aria-current={selectedCountry === 'EG' ? 'page' : undefined}
                   className={`rounded-full px-3 py-1 text-[10px] font-black transition ${selectedCountry === 'EG' ? 'bg-[#078b43] text-white shadow-sm' : 'text-[#697075] hover:text-[#078b43] dark:text-[#c7c7c7]'}`}
                 >
@@ -496,7 +496,7 @@ export default async function MobilesPage(props: Props) {
                 </Link>
                 {SAUDI_MARKET_ENABLED && (
                   <Link
-                    href={getCollectionPath(category, 'SA')}
+                    href={getCollectionPath(category, 'SA')} prefetch={false}
                     aria-current={selectedCountry === 'SA' ? 'page' : undefined}
                     className={`rounded-full px-3 py-1 text-[10px] font-black transition ${selectedCountry === 'SA' ? 'bg-[#078b43] text-white shadow-sm' : 'text-[#697075] hover:text-[#078b43] dark:text-[#c7c7c7]'}`}
                   >
@@ -506,7 +506,7 @@ export default async function MobilesPage(props: Props) {
               </nav>
             </div>
             {hasFilters && (
-              <Link href={selectedCountry === 'SA' ? '/mobiles?country=SA' : '/mobiles'} className="text-xs font-bold text-rose-500 hover:text-rose-600 flex items-center gap-1 bg-rose-50 dark:bg-rose-950/30 px-3 py-1.5 rounded-lg transition-colors">
+              <Link href={selectedCountry === 'SA' ? '/mobiles?country=SA' : '/mobiles'} prefetch={false} className="text-xs font-bold text-rose-500 hover:text-rose-600 flex items-center gap-1 bg-rose-50 dark:bg-rose-950/30 px-3 py-1.5 rounded-lg transition-colors">
                 <X className="w-3 h-3" />
                 مسح الفلاتر
               </Link>
@@ -576,7 +576,7 @@ export default async function MobilesPage(props: Props) {
         {brandLocationLinks.length > 0 && (
           <nav className="mb-4 flex flex-wrap gap-2" aria-label="روابط ذات صلة">
             {brandLocationLinks.map(({ brand: b, location: l }) => (
-              <Link key={`${b}-${l}`} href={buildMobilesLandingPath({ brand: b, location: l })} className="rounded-full border border-[#dfe6e2] bg-[#f8faf9] px-3 py-1.5 text-[10px] font-black text-[#56605b] transition hover:border-[#8dd9ac] hover:bg-[#effcf4] hover:text-[#078b43] dark:border-[#3a3a3a] dark:bg-[#242424] dark:text-[#d0d0d0]">
+              <Link key={`${b}-${l}`} href={buildMobilesLandingPath({ brand: b, location: l })} prefetch={false} className="rounded-full border border-[#dfe6e2] bg-[#f8faf9] px-3 py-1.5 text-[10px] font-black text-[#56605b] transition hover:border-[#8dd9ac] hover:bg-[#effcf4] hover:text-[#078b43] dark:border-[#3a3a3a] dark:bg-[#242424] dark:text-[#d0d0d0]">
                 {b} في {l}
               </Link>
             ))}
@@ -618,14 +618,14 @@ export default async function MobilesPage(props: Props) {
         {totalPages > 1 && (
           <nav className="mt-7 flex items-center justify-center gap-3" aria-label="صفحات النتائج">
             {page > 1 ? (
-              <Link href={pageHref(page - 1)} rel="prev" className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-[#dfe4e1] bg-white px-4 text-xs font-black text-[#3f4743] transition hover:border-[#80d5a3] hover:text-[#078b43] dark:border-[#383838] dark:bg-[#1f1f1f] dark:text-white">
+              <Link href={pageHref(page - 1)} prefetch={false} rel="prev" className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-[#dfe4e1] bg-white px-4 text-xs font-black text-[#3f4743] transition hover:border-[#80d5a3] hover:text-[#078b43] dark:border-[#383838] dark:bg-[#1f1f1f] dark:text-white">
                 <ChevronRight className="h-4 w-4" />
                 السابق
               </Link>
             ) : <span />}
             <span className="text-xs font-black text-[#697075] dark:text-[#c7c7c7]">صفحة {page} من {totalPages}</span>
             {page < totalPages ? (
-              <Link href={pageHref(page + 1)} rel="next" className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-[#078b43] px-4 text-xs font-black text-white transition hover:bg-[#06783a]">
+              <Link href={pageHref(page + 1)} prefetch={false} rel="next" className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-[#078b43] px-4 text-xs font-black text-white transition hover:bg-[#06783a]">
                 التالي
                 <ChevronLeft className="h-4 w-4" />
               </Link>

@@ -30,13 +30,18 @@ export default function ProductComments({
 }) {
   const router = useRouter();
   const controllerRef = useRef<ProductCommentsController | null>(null);
+  const startedRef = useRef(false);
   const [comments, setComments] = useState<ProductComment[]>([]);
   const [content, setContent] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialCount > 0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    startedRef.current = false;
+    setComments([]);
+    setLoading(initialCount > 0);
+
     const controller = createProductCommentsController(
       supabase as unknown as ProductCommentsSupabaseClient,
       productId,
@@ -48,16 +53,25 @@ export default function ProductComments({
     );
     controllerRef.current = controller;
 
-    const initialLoadTimer = window.setTimeout(() => void controller.start(), 0);
+    let initialLoadTimer: number | undefined;
+    if (initialCount > 0) {
+      initialLoadTimer = window.setTimeout(() => {
+        startedRef.current = true;
+        void controller.start();
+      }, 0);
+    }
 
     return () => {
-      window.clearTimeout(initialLoadTimer);
+      if (initialLoadTimer !== undefined) {
+        window.clearTimeout(initialLoadTimer);
+      }
       controller.dispose();
       if (controllerRef.current === controller) {
         controllerRef.current = null;
       }
+      startedRef.current = false;
     };
-  }, [productId]);
+  }, [productId, initialCount]);
 
   const submitComment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -84,7 +98,12 @@ export default function ProductComments({
       setError('لم يتم إرسال التعليق. تأكد من تسجيل الدخول ثم حاول مرة أخرى.');
     } else {
       setContent('');
-      await controllerRef.current?.reload();
+      if (!startedRef.current) {
+        startedRef.current = true;
+        await controllerRef.current?.start();
+      } else {
+        await controllerRef.current?.reload();
+      }
     }
     setSubmitting(false);
   };

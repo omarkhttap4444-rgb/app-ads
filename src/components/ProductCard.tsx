@@ -243,7 +243,7 @@ export default function ProductCard({
       </div>
 
       {/* Product Image */}
-      <Link href={href} className="block overflow-hidden">
+      <Link href={href} prefetch={false} className="block overflow-hidden">
         <div
           className="relative aspect-[1/1] w-full overflow-hidden bg-[#f4f6f5] dark:bg-[#101316]"
           onMouseMove={handleMouseMove}
@@ -316,7 +316,7 @@ export default function ProductCard({
 
       {/* Product Content Details */}
       <div className="flex flex-1 flex-col p-2.5 sm:p-3.5">
-        <Link href={href} className="block flex-1">
+        <Link href={href} prefetch={false} className="block flex-1">
           {/* Unified Store Trust Line (never duplicated) */}
           {isStore && (
             <div className="mb-1 flex items-center gap-1.5">
@@ -419,6 +419,7 @@ export default function ProductCard({
           <div className="flex items-center gap-1.5">
             <Link
               href={`${href}#comments`}
+              prefetch={false}
               aria-label="التعليقات"
               className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-[#f4f7f5] text-[#4b5563] transition hover:bg-[#e7eeea] hover:text-[#079447] dark:bg-[#22282d] dark:text-[#d1d5db] dark:hover:bg-[#2b3339]"
             >
