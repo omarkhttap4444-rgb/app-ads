@@ -282,18 +282,26 @@ export default function ProfilePage() {
     }
   };
 
-  // Permanent delete — same remote-first destructive action as the app
+  // Permanent delete — invoke the durable server-side deletion pipeline so
+  // all product images & voice notes on R2 and Supabase Storage are removed.
   const deleteProduct = async (product: MyProduct) => {
     if (!window.confirm(`حذف "${product.name}" نهائياً؟ لا يمكن التراجع.`)) return;
     setBusyId(product.id);
     try {
-      await supabase.from('product_images').delete().eq('product_id', product.id);
-      const { error } = await supabase
-        .from('products')
-        .delete()
-        .eq('id', product.id)
-        .eq('seller_id', user.id);
+      const { data, error } = await supabase.functions.invoke('admin-delete-product', {
+        body: {
+          product_id: product.id,
+          deletion_actor: 'owner',
+        },
+      });
       if (error) throw error;
+      if (!data || data.ok !== true || data.status !== 'completed') {
+        throw new Error(
+          typeof data?.error === 'string' && data.error
+            ? data.error
+            : 'تعذر إتمام حذف الإعلان وملفاته من الخادم.',
+        );
+      }
       setProducts((prev) => prev.filter((p) => p.id !== product.id));
     } catch (err: any) {
       window.alert(err.message || 'تعذر حذف الإعلان.');
