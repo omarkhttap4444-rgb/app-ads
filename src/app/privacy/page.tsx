@@ -1,23 +1,27 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
-  ChevronLeft,
-  ShieldCheck,
-  Lock,
-  Key,
-  Mail,
-  Smartphone,
-  Users,
-  Camera,
-  Database,
-  Trash2,
-  ExternalLink,
-  MapPin,
-  Bell,
-  CheckCircle2,
-  FileText,
-  Radio,
   ArrowRight,
+  BadgeCheck,
+  Bell,
+  Camera,
+  CheckCircle2,
+  ChevronLeft,
+  Database,
+  ExternalLink,
+  FileText,
+  Key,
+  Lock,
+  Mail,
+  MapPin,
+  Mic,
+  Radio,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Store,
+  Trash2,
+  Users,
 } from 'lucide-react';
 import JsonLd from '@/components/JsonLd';
 import { absoluteUrl, INDEXABLE_ROBOTS } from '@/lib/seo';
@@ -32,13 +36,13 @@ export const metadata: Metadata = {
     default: 'سياسة الخصوصية | سوق فون',
   },
   description:
-    'سياسة الخصوصية لتطبيق سوق فون (com.souqphone.app) وموقع souqphone.com. نوضح البيانات المجمعة من حساب Google، وأذونات OAuth، وبيانات الاستخدام والأجهزة والموقع، وحماية البيانات، وحقوق المستخدم وحذف الحساب.',
+    'سياسة الخصوصية الرسمية لتطبيق سوق فون (com.souqphone.app) وموقع souqphone.com: بيانات الحساب وGoogle OAuth، توثيق الهوية، الكاميرا والميكروفون، المتاجر، مراكز الصيانة، المساعد الذكي، وحذف الحساب نهائياً.',
   alternates: { canonical: canonicalPath },
   robots: INDEXABLE_ROBOTS,
   openGraph: {
     title: 'سياسة الخصوصية | سوق فون',
     description:
-      'سياسة الخصوصية وحماية البيانات لتطبيق وموقع سوق فون: بيع وشراء الموبايلات.',
+      'سياسة الخصوصية وحماية البيانات لتطبيق وموقع سوق فون: بيع وشراء الموبايلات والإلكترونيات.',
     url: canonicalUrl,
     siteName: 'سوق فون',
     locale: 'ar_EG',
@@ -49,10 +53,46 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'سياسة الخصوصية | سوق فون',
     description:
-      'سياسة الخصوصية وحماية البيانات لتطبيق وموقع سوق فون: بيع وشراء الموبايلات.',
+      'سياسة الخصوصية وحماية البيانات لتطبيق وموقع سوق فون: بيع وشراء الموبايلات والإلكترونيات.',
     images: ['/og.png'],
   },
 };
+
+const THIRD_PARTY_PROVIDERS = [
+  {
+    name: 'Supabase',
+    desc: 'المصادقة الآمنة (Auth)، قاعدة البيانات (PostgreSQL)، التخزين الخاص المحمي بسياسات الوصول (RLS)، والوظائف الخلفية (Edge Functions).',
+  },
+  {
+    name: 'Cloudflare (R2 & Workers)',
+    desc: 'استضافة وتقديم الموقع الإلكتروني وصور المنتجات والبانرات بسرعة وأمان عبر النطاق images.souqphone.com.',
+  },
+  {
+    name: 'Firebase (Analytics, Crashlytics & FCM)',
+    desc: 'قياس الأداء وتحسين التجربة، ورصد أعطال الإنتاج التقنية (Crashlytics)، وإرسال الإشعارات الفورية (FCM).',
+  },
+  {
+    name: 'Paymob',
+    desc: 'معالجة المدفوعات الإلكترونية بأمان؛ تُعالج بيانات البطاقات مباشرة لدى Paymob ولا نخزنها لدينا مطلقاً.',
+  },
+  {
+    name: 'Start.io (StartApp)',
+    desc: 'في التطبيق فقط: بعد موافقتك الصريحة وتأكيد بلوغ 18 عاماً، لعرض إعلانات مخصصة. عند الرفض أو سحب الموافقة من (الإعدادات ← خصوصية الإعلانات) تُعرض إعلانات عامة غير مخصصة فقط دون تتبع شخصي.',
+    link: { href: 'https://www.start.io/policy/privacy-policy/', label: 'سياسة خصوصية Start.io' },
+  },
+  {
+    name: 'Google AdSense',
+    desc: 'على الموقع الإلكتروني: لعرض الإعلانات التلقائية وقياس فعاليتها وفق معايير الخصوصية وملفات تعريف الارتباط لشركة Google.',
+  },
+  {
+    name: 'Meta / Facebook App Events',
+    desc: 'لقياس أداء التطبيق والأحداث التحليلية وفق إعدادات الخصوصية والنظام.',
+  },
+  {
+    name: 'خرائط OpenStreetMap',
+    desc: 'لعرض الخرائط التفاعلية وتحديد مواقع المنتجات ومراكز الصيانة بعد منح إذن الموقع.',
+  },
+] as const;
 
 export default function PrivacyPolicyPage() {
   const breadcrumb = {
@@ -86,608 +126,285 @@ export default function PrivacyPolicyPage() {
       <JsonLd data={webpage} />
 
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
-        {/* Breadcrumbs */}
-        <nav
-          className="mb-6 flex items-center gap-2 text-xs font-bold text-[#7c858a]"
-          aria-label="مسار الصفحة"
-        >
-          <Link href="/" className="hover:text-[#078b43] transition-colors">
-            الرئيسية
-          </Link>
+        <nav className="mb-6 flex items-center gap-2 text-xs font-bold text-[#7c858a]" aria-label="مسار الصفحة">
+          <Link href="/" className="transition-colors hover:text-[#078b43]">الرئيسية</Link>
           <ChevronLeft className="h-3.5 w-3.5" />
-          <span aria-current="page" className="text-[#242628] dark:text-white">
-            سياسة الخصوصية
-          </span>
+          <span aria-current="page" className="text-[#242628] dark:text-white">سياسة الخصوصية</span>
         </nav>
 
-        {/* Main Content Article */}
         <article className="rounded-[24px] border border-[#e7e9ec] bg-white p-6 shadow-sm dark:border-[#343434] dark:bg-[#1a1a1a] sm:p-10">
-          {/* Header */}
           <div className="border-b border-[#eceeed] pb-6 dark:border-[#2e2e2e]">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#ecfdf3] px-3.5 py-1.5 text-xs font-black text-[#078b43] dark:bg-[#132c1e] dark:text-[#52d688]">
               <ShieldCheck className="h-4 w-4" />
-              <span>حماية البيانات والخصوصية</span>
+              <span>وثيقة رسمية لحماية البيانات والخصوصية</span>
             </div>
             <h1 className="mt-4 text-2xl font-black text-[#242628] dark:text-white sm:text-3xl">
               سياسة الخصوصية – سوق فون
             </h1>
-            <p className="mt-2 text-xs text-[#7c858a] dark:text-[#9ea3a7]">
-              تنطبق هذه السياسة على تطبيق الهواتف الذكية{' '}
-              <strong className="text-[#242628] dark:text-white">&quot;سوق فون: بيع وشراء الموبايلات&quot;</strong> (المعرف:{' '}
-              <code className="rounded bg-[#f0f2f4] px-1.5 py-0.5 text-[11px] font-mono dark:bg-[#282828]">
-                com.souqphone.app
-              </code>
-              ) والموقع الإلكتروني{' '}
-              <strong className="text-[#242628] dark:text-white">souqphone.com</strong>.
+            <p className="mt-2 text-xs leading-6 text-[#7c858a] dark:text-[#9ea3a7]">
+              آخر تحديث: <strong className="text-[#242628] dark:text-white">ديسمبر 2026</strong> · تنطبق على تطبيق الهواتف الذكية{' '}
+              <strong className="text-[#242628] dark:text-white">&quot;سوق فون: بيع وشراء الموبايلات&quot;</strong> (
+              <code className="rounded bg-[#f0f2f4] px-1.5 py-0.5 font-mono text-[11px] dark:bg-[#282828]">com.souqphone.app</code>
+              ) والموقع الإلكتروني <strong className="text-[#242628] dark:text-white">souqphone.com</strong> في مصر والسعودية.
             </p>
           </div>
 
-          {/* 1. مقدمة */}
+          {/* 1. مقدمة وGoogle OAuth */}
           <section className="mt-8">
-            <h2 className="text-lg font-black text-[#242628] dark:text-white sm:text-xl">
-              مقدمة
-            </h2>
+            <h2 className="text-lg font-black text-[#242628] dark:text-white sm:text-xl">1. مقدمة ونطاق الامتثال</h2>
             <p className="mt-3 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              توضح هذه الوثيقة أنواع البيانات التي نجمعها من مستخدمي تطبيق وموقع &quot;سوق فون&quot; وخدمات تسجيل الدخول
-              عبر Google، والغرض من جمعها، والطريقة التي نحمي بها هذه البيانات، وحقوق المستخدمين في الوصول إلى بياناتهم
-              وتعديلها وحذفها.
-            </p>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              نلتزم التزاماً صارماً بالامتثال لمتطلبات{' '}
-              <strong className="text-[#242628] dark:text-white">Google API Services User Data Policy</strong> وشروط
-              التحقق من OAuth (OAuth verification). ينبغي على المستخدم قراءة هذه السياسة قبل استخدام ميزات تسجيل الدخول
-              أو نشر الإعلانات والمشاركة عبر المنصة.
+              نلتزم في &quot;سوق فون&quot; بحماية خصوصيتك وبياناتك الشخصية بشفافية كاملة عند استخدام خدمات بيع وشراء الهواتف والإلكترونيات، والمتاجر، ودليل مراكز الصيانة، ومجتمع سوق فون، والمساعد الذكي. نلتزم التزاماً صارماً بمتطلبات{' '}
+              <strong className="text-[#242628] dark:text-white">Google API Services User Data Policy</strong> وشروط التحقق من OAuth، وبقانون حماية البيانات الشخصية المصري (رقم 151 لسنة 2020) ونظام حماية البيانات الشخصية السعودي (PDPL).
             </p>
           </section>
 
-          {/* 2. المعلومات التي نجمعها من حساب Google */}
+          {/* 2. Google Sign-In & OAuth */}
           <section className="mt-8 rounded-2xl border border-[#e7e9ec] bg-[#fafbfb] p-5 dark:border-[#343434] dark:bg-[#202020] sm:p-6">
             <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white sm:text-lg">
-              <Lock className="h-5 w-5 text-[#078b43]" />
-              المعلومات التي نجمعها من حساب Google
-            </h2>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              عند اختيارك تسجيل الدخول بواسطة حساب Google ومنح الإذن المطلوب، نقوم بجمع المعلومات الأساسية التالية فقط:
-            </p>
-            <ul className="mt-3 space-y-2.5 pr-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#078b43]" />
-                <div>
-                  <strong className="text-[#242628] dark:text-white">البريد الإلكتروني (email):</strong> لاستخدامه في
-                  تعريف الحساب وإدارته، والتواصل وتأكيد العمليات.
-                </div>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#078b43]" />
-                <div>
-                  <strong className="text-[#242628] dark:text-white">الاسم الكامل (name):</strong> لعرض اسم المستخدم
-                  داخل واجهة التطبيق والموقع وعلى إعلاناته.
-                </div>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#078b43]" />
-                <div>
-                  <strong className="text-[#242628] dark:text-white">صورة الملف الشخصي (profile picture):</strong> لعرض
-                  صورة الحساب في الملف الشخصي ولإضفاء طابع شخصي وموثوق.
-                </div>
-              </li>
-            </ul>
-            <div className="mt-4 rounded-xl bg-[#f0faf4] p-3.5 text-xs leading-6 text-[#1c683b] dark:bg-[#132c1e] dark:text-[#8ce6b0]">
-              <strong>تأكيد هام:</strong> نحن لا نجمع ولا نطلب أي بيانات أو أذونات أخرى من خدمات Google مثل Google Drive
-              أو Gmail أو جهات الاتصال (Contacts) أو غيرها على الإطلاق.
-            </div>
-          </section>
-
-          {/* 3. أذونات Google OAuth المطلوبة */}
-          <section className="mt-8">
-            <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white sm:text-lg">
               <Key className="h-5 w-5 text-[#078b43]" />
-              أذونات Google OAuth المطلوبة
+              2. تسجيل الدخول عبر Google وأذونات OAuth
             </h2>
             <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              يطلب تطبيق &quot;سوق فون&quot; وموقع souqphone.com حصرياً الأذونات القياسية الأساسية التالية عبر Google OAuth:
+              عند اختيارك تسجيل الدخول بحساب Google، نطلب حصراً الأذونات القياسية الأساسية التالية لإنشاء حسابك وإدارة الجلسة بأمان:
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-[#e7e9ec] bg-white p-3 text-center dark:border-[#343434] dark:bg-[#1a1a1a]">
-                <code className="text-xs font-black text-[#078b43] dark:text-[#52d688]">openid</code>
-                <p className="mt-1 text-[11px] text-[#7c858a]">رمز الهوية والتحقق الآمن</p>
-              </div>
-              <div className="rounded-xl border border-[#e7e9ec] bg-white p-3 text-center dark:border-[#343434] dark:bg-[#1a1a1a]">
-                <code className="text-xs font-black text-[#078b43] dark:text-[#52d688]">email</code>
-                <p className="mt-1 text-[11px] text-[#7c858a]">عنوان البريد الإلكتروني</p>
-              </div>
-              <div className="rounded-xl border border-[#e7e9ec] bg-white p-3 text-center dark:border-[#343434] dark:bg-[#1a1a1a]">
-                <code className="text-xs font-black text-[#078b43] dark:text-[#52d688]">profile</code>
-                <p className="mt-1 text-[11px] text-[#7c858a]">الاسم وصورة الملف الشخصي</p>
-              </div>
+              {[
+                { scope: 'openid', label: 'رمز الهوية والتحقق الآمن (ID Token)' },
+                { scope: 'email', label: 'البريد الإلكتروني لتعريف الحساب والتواصل' },
+                { scope: 'profile', label: 'الاسم الكامل وصورة الملف الشخصي' },
+              ].map((item) => (
+                <div key={item.scope} className="rounded-xl border border-[#e7e9ec] bg-white p-3 text-center dark:border-[#343434] dark:bg-[#1a1a1a]">
+                  <code className="text-xs font-black text-[#078b43] dark:text-[#52d688]">{item.scope}</code>
+                  <p className="mt-1 text-[11px] text-[#7c858a]">{item.label}</p>
+                </div>
+              ))}
             </div>
-            <p className="mt-3 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              هذه الأذونات تتيح لنا الحصول على رمز الهوية (ID token) وعنوان البريد الإلكتروني والاسم وصورة الملف الشخصي
-              فقط لتسجيل الدخول بأمان. لا نستخدم أي أذونات أخرى ولا نصل إلى أي خدمات Google إضافية.
-            </p>
+            <div className="mt-4 rounded-xl bg-[#f0faf4] p-3.5 text-xs leading-6 text-[#1c683b] dark:bg-[#132c1e] dark:text-[#8ce6b0]">
+              <strong>تأكيد صارم:</strong> لا نصل أبداً إلى Gmail أو Google Drive أو جهات الاتصال، ولا نبيع أو نؤجر بيانات مستخدمي Google ولا نستخدمها في الإعلانات المستهدفة أو مشاركتها مع سماسرة البيانات.
+            </div>
           </section>
 
-          {/* 4. بيانات الاستخدام والجهاز والموقع */}
+          {/* 3. البيانات التي نجمعها */}
           <section className="mt-8">
             <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white sm:text-lg">
               <Smartphone className="h-5 w-5 text-[#078b43]" />
-              بيانات استخدام التطبيق والجهاز والموقع
+              3. البيانات التي نجمعها داخل التطبيق والموقع
             </h2>
-            <div className="mt-3 space-y-3">
-              <div className="rounded-xl border border-[#e7e9ec] p-4 dark:border-[#343434]">
-                <h3 className="text-sm font-black text-[#242628] dark:text-white">
-                  بيانات الاستخدام والأحداث التحليلية
-                </h3>
-                <p className="mt-1 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
-                  مثل فتح الشاشات وعمليات البحث والتصفح والتفاعل مع المنتجات والإعلانات، بهدف قياس أداء المنصة وتحسين
-                  تجربة المستخدم وحل المشاكل التقنية.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#e7e9ec] p-4 dark:border-[#343434]">
-                <h3 className="text-sm font-black text-[#242628] dark:text-white">المعلومات التقنية</h3>
-                <p className="mt-1 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
-                  مثل نوع الجهاز وطرازه، نظام التشغيل وإصداره، عنوان بروتوكول الإنترنت (IP)، ومعرّفات الجهاز أو
-                  الإعلانات المتاحة وفق إعدادات النظام وقوانين الخصوصية.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#e7e9ec] p-4 dark:border-[#343434]">
-                <h3 className="flex items-center gap-1.5 text-sm font-black text-[#242628] dark:text-white">
-                  <Bell className="h-4 w-4 text-[#078b43]" />
-                  الإشعارات
-                </h3>
-                <p className="mt-1 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
-                  رمز الإشعارات (FCM Token) ومعلومات الجهاز اللازمة لتسليم إشعارات الحساب، والرسائل بين المستخدمين،
-                  وتحديثات الإعلانات والمنتجات.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#e7e9ec] p-4 dark:border-[#343434]">
-                <h3 className="flex items-center gap-1.5 text-sm font-black text-[#242628] dark:text-white">
-                  <MapPin className="h-4 w-4 text-[#078b43]" />
-                  بيانات الموقع
-                </h3>
-                <p className="mt-1 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
-                  المحافظة أو المدينة التي يحددها المستخدم لتخصيص نتائج البحث، والموقع الدقيق فقط عند طلب استخدام ميزة
-                  تحديد الموقع بالخريطة ومنح الإذن الصريح اللازم لذلك من خلال نظام التشغيل.
-                </p>
-              </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {[
+                {
+                  icon: FileText,
+                  title: 'الحساب والإعلانات',
+                  text: 'الاسم، البريد، رقم الهاتف، الصورة الشخصية والغلاف، المحافظة، وتفاصيل وصور وملاحظات صوتية المنتجات التي تختار نشرها للعامة.',
+                },
+                {
+                  icon: Lock,
+                  title: 'المحادثات والمرفقات الخاصة',
+                  text: 'الرسائل النصية والصوتية ومرفقات الصور بين الأطراف؛ تُحفظ مرفقات المحادثات في تخزين خاص محمي برموز جلسة (JWT) غير متاح للعامة.',
+                },
+                {
+                  icon: MapPin,
+                  title: 'الموقع والخرائط',
+                  text: 'المحافظة أو المدينة التي تختارها، والموقع الدقيق فقط عند تفعيل ميزة الخريطة ومنح الإذن الصريح من نظام التشغيل.',
+                },
+                {
+                  icon: Bell,
+                  title: 'البيانات التقنية والإشعارات',
+                  text: 'نوع الجهاز، نظام التشغيل، عنوان IP، تقارير الأعطال (Crashlytics)، ورمز الإشعارات (FCM Token) لتسليم إشعارات الحساب والرسائل.',
+                },
+              ].map((card) => {
+                const Icon = card.icon;
+                return (
+                  <div key={card.title} className="rounded-xl border border-[#e7e9ec] p-4 dark:border-[#343434]">
+                    <h3 className="flex items-center gap-1.5 text-sm font-black text-[#242628] dark:text-white">
+                      <Icon className="h-4 w-4 text-[#078b43]" />
+                      {card.title}
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">{card.text}</p>
+                  </div>
+                );
+              })}
             </div>
           </section>
 
-          {/* 5. الإعلانات والمنتجات */}
-          <section className="mt-8">
-            <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white sm:text-lg">
-              <FileText className="h-5 w-5 text-[#078b43]" />
-              الإعلانات والمنتجات
+          {/* 4. توثيق الهوية KYC */}
+          <section className="mt-8 rounded-2xl border border-[#d6e5dd] bg-[#f4faf6] p-5 dark:border-[#224732] dark:bg-[#12281c] sm:p-6">
+            <h2 className="flex items-center gap-2 text-base font-black text-[#173b27] dark:text-[#a2e8c2] sm:text-lg">
+              <BadgeCheck className="h-5 w-5 text-[#078b43]" />
+              4. بيانات توثيق الهوية بالبطاقة الشخصية (KYC)
             </h2>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              البيانات والمعلومات التي يختار المستخدم نشرها بإرادته في إعلانات بيع وشراء الهواتف والإلكترونيات (مثل نصوص
-              الإعلان، مواصفات الجهاز، الصور المرفقة، السعر المطلوب، وسيلة التواصل كرقم الهاتف أو الرسائل، والمحافظة أو
-              المنطقة) تظهر للعامة وللمستخدمين الآخرين داخل المنصة بهدف تسهيل التواصل المباشر وإتمام عمليات البيع
-              والشراء دون وسيط.
+            <p className="mt-2 text-sm leading-7 text-[#2b523d] dark:text-[#c2eed6]">
+              عند تقديم طلب طوعي للحصول على شارة «موثق ✓»، نجمع الاسم الرباعي، والرقم القومي، والعنوان، وصورة الوجه الأمامي والخلفي لبطاقة الهوية وصورة سيلفي مع البطاقة، وذلك حصراً للتحقق من الهوية ومكافحة الاحتيال.
             </p>
+            <ul className="mt-3 list-disc space-y-1.5 pr-5 text-xs leading-6 text-[#2b523d] dark:text-[#c2eed6]">
+              <li>تُحفظ صور البطاقة والسيلفي في تخزين سحابي خاص ومشفّر ولا تظهر لأي مستخدم آخر نهائياً.</li>
+              <li>يقتصر الاطلاع على فريق المراجعة الإداري المخوّل عبر روابط موقّعة مؤقتة قصيرة العمر.</li>
+              <li>لا تُستخدم بيانات الهوية لأي غرض إعلاني أو تجاري، وتُحذف عند حذف الحساب نهائياً أو انتهاء الحاجة الأمنية والقانونية.</li>
+            </ul>
           </section>
 
-          {/* 6. مجتمع سوق فون والمحتوى الذي ينشئه المستخدمون */}
-          <section className="mt-8 rounded-2xl border border-[#e7e9ec] bg-[#fafbfb] p-5 dark:border-[#343434] dark:bg-[#202020] sm:p-6">
-            <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white sm:text-lg">
-              <Users className="h-5 w-5 text-[#078b43]" />
-              مجتمع سوق فون والمحتوى الذي ينشئه المستخدمون (UGC)
-            </h2>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              يتضمن تطبيق &quot;سوق فون&quot; مساحة &quot;مجتمع سوق فون&quot;، وهي مساحة تفاعلية مخصصة للنقاشات ومشاركة التجارب والتفاعل
-              بين المهتمين بسوق الهواتف.
-            </p>
-
-            <div className="mt-4 space-y-4">
-              <div>
-                <h3 className="text-sm font-black text-[#242628] dark:text-white">
-                  1. البيانات والمحتوى المرتبط بالمجتمع
-                </h3>
-                <ul className="mt-2 list-disc pr-5 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
-                  <li>
-                    <strong>المنشورات والنصوص:</strong> المنشورات والتدوينات والاستفسارات التي ينشرها المستخدم.
-                  </li>
-                  <li>
-                    <strong>الصور:</strong> الصور التي يختار المستخدم التقاطها أو رفعها وإرفاقها بمنشوراته.
-                  </li>
-                  <li>
-                    <strong>التعليقات والردود:</strong> التعليقات والآراء التي يضيفها على المنشورات.
-                  </li>
-                  <li>
-                    <strong>التصويتات والتفاعلات:</strong> المشاركة في استطلاعات الرأي والإعجابات والتفاعلات.
-                  </li>
-                  <li>
-                    <strong>معلومات الحساب العامة:</strong> اسم المستخدم وصورة الملف الشخصي المرتبطة بالمحتوى.
-                  </li>
-                  <li>
-                    <strong>البلاغات:</strong> الشكاوى والبلاغات التي يرسلها المستخدمون بشأن أي محتوى مخالف.
-                  </li>
-                </ul>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-black text-[#242628] dark:text-white">2. ظهور المحتوى للآخرين</h3>
-                <p className="mt-1 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
-                  المحتوى المنشور في مجتمع سوق فون مخصص للمشاركة العامة ويكون ظاهرًا للمستخدمين الآخرين للتطبيق، ويظهر
-                  معه اسم وصورة الناشر. يُنصح المستخدم بعدم نشر أي بيانات حساسة أو أرقام سرية لا يرغب بمشاركتها علناً.
-                </p>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-black text-[#242628] dark:text-white">3. استخدام بيانات ومحتوى المجتمع</h3>
-                <p className="mt-1 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
-                  نستخدم هذا المحتوى لعرض المنشورات والردود، وتشغيل التصويتات، وإدارة التفاعل، واستقبال البلاغات ومكافحة
-                  إساءة الاستخدام وحماية سلامة المنصة. نؤكد أن سوق فون لا تبيع المحتوى الشخصي أو بيانات المستخدمين لأي طرف
-                  خارجي.
-                </p>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-black text-[#242628] dark:text-white">4. الإبلاغ والإشراف على المحتوى</h3>
-                <p className="mt-1 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
-                  يوفر المجتمع أدوات للإبلاغ عن أي محتوى غير لائق أو مخالف للشروط. تقوم إدارة سوق فون بمراجعة البلاغات
-                  واتخاذ الإجراءات اللازمة، والتي تشمل إخفاء أو إزالة المحتوى المخالف نهائياً وحظر الحسابات المسيئة.
-                </p>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-black text-[#242628] dark:text-white">5. التحكم في المحتوى والحذف</h3>
-                <p className="mt-1 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
-                  يمكن للمستخدم تعديل أو حذف المنشورات والمحتوى الذي قام بإنشائه عبر الخيارات المتاحة بالتطبيق. قد يتم
-                  الاحتفاظ ببعض السجلات لفترة محددة عند الضرورة الأمنية أو الامتثال لالتزام قانوني.
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* 7. استخدام الكاميرا والصور */}
+          {/* 5. الكاميرا والميكروفون والوسائط */}
           <section className="mt-8">
             <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white sm:text-lg">
               <Camera className="h-5 w-5 text-[#078b43]" />
-              استخدام الكاميرا والصور
+              <Mic className="h-5 w-5 text-[#078b43]" />
+              5. أذونات الكاميرا والميكروفون وحذف الوسائط
             </h2>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              يستخدم تطبيق &quot;سوق فون&quot; الكاميرا ومكتبة الصور فقط عندما يختار المستخدم التقاط أو رفع صور لإرفاقها بإعلاناته
-              أو منشوراته في المجتمع.
-            </p>
-            <ul className="mt-2 list-disc pr-5 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              <li>لا يتم الوصول إلى الكاميرا أو الصور في الخلفية دون علم المستخدم.</li>
-              <li>يتم طلب إذن الوصول صراحة من خلال نظام التشغيل قبل فتح الكاميرا أو معرض الصور.</li>
-              <li>لا يقوم التطبيق بالتقاط أو جمع أي صور سراً، ولا تتم مشاركتها خارج نطاق الإعلان أو المنشور المصرح به.</li>
-              <li>الصور المرفوعة تكون تحت إدارة المستخدم بالكامل ويمكنه حذفها أو تغييرها في أي وقت.</li>
+            <ul className="mt-3 list-disc space-y-2 pr-5 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
+              <li><strong>الكاميرا ومعرض الصور:</strong> تُستخدم فقط عندما تختار التقاط أو رفع صور للإعلانات، أو الملف الشخصي، أو المجتمع، أو المحادثات، أو مركز الصيانة، أو طلب توثيق الهوية.</li>
+              <li><strong>الميكروفون:</strong> يُستخدم فقط عند اختيارك تسجيل ملاحظة صوتية اختيارية لوصف منتج أو إرسال رسالة صوتية في المحادثة.</li>
+              <li>لا يتم تشغيل الكاميرا أو الميكروفون في الخلفية مطلقاً دون إذنك الصريح من نظام التشغيل.</li>
+              <li>عند حذف منتج أو صورة أو ملاحظة صوتية أو حذف حسابك، يتم اقتلاع الملفات المرتبطة نهائياً من خوادم الصور والتخزين.</li>
             </ul>
           </section>
 
-          {/* 8. كيفية استخدام البيانات */}
-          <section className="mt-8">
-            <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white sm:text-lg">
-              <Database className="h-5 w-5 text-[#078b43]" />
-              كيفية استخدام البيانات
-            </h2>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              نستخدم بيانات Google وبيانات الحساب المصرح بها للأغراض المشروعة والضرورية التالية فقط:
-            </p>
-            <ul className="mt-3 space-y-2 pr-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              <li className="flex items-start gap-2">
-                <span className="font-black text-[#078b43]">•</span>
-                <div>
-                  <strong className="text-[#242628] dark:text-white">المصادقة (Authentication):</strong> التحقق الآمن
-                  من هوية المستخدم عبر Firebase Authentication.
-                </div>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="font-black text-[#078b43]">•</span>
-                <div>
-                  <strong className="text-[#242628] dark:text-white">إنشاء وإدارة الحساب:</strong> إنشاء ملف المستخدم
-                  وحفظ إعلاناته ومفضلاته ورسائله داخل أنظمتنا.
-                </div>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="font-black text-[#078b43]">•</span>
-                <div>
-                  <strong className="text-[#242628] dark:text-white">التخصيص وتحسين التجربة (Personalization):</strong>{' '}
-                  عرض اسم المستخدم وصورته الشخصية وتفضيلاته داخل التطبيق والموقع.
-                </div>
-              </li>
-            </ul>
-            <div className="mt-4 rounded-xl border border-[#bbf7d0] bg-[#f0fdf4] p-4 text-xs leading-6 text-[#166534] dark:border-[#1e4e30] dark:bg-[#102a1b] dark:text-[#86efac]">
-              <strong>سياسة صارمة:</strong> لا نستخدم بيانات مستخدمي Google في الإعلانات المستهدفة، ولا نبيعها ولا نؤجرها
-              ولا نشاركها مع أي شبكات أو سماسرة بيانات تحت أي ظرف.
+          {/* 6. المجتمع ومراكز الصيانة والمساعد الذكي */}
+          <section className="mt-8 space-y-4">
+            <div className="rounded-2xl border border-[#e7e9ec] bg-[#fafbfb] p-5 dark:border-[#343434] dark:bg-[#202020]">
+              <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white">
+                <Users className="h-5 w-5 text-[#078b43]" />
+                6. مجتمع سوق فون (UGC) ودليل مراكز الصيانة
+              </h2>
+              <p className="mt-2 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
+                المنشورات والصور والتعليقات والتصويتات في «مجتمع سوق فون» وكذلك بيانات مراكز الصيانة المعتمدة (الاسم، الموقع، أرقام التواصل، التخصصات، الصور، التقييمات) مخصصة للعرض العام داخل المنصة. تجنب نشر معلومات سرية علناً، ويمكنك الإبلاغ عن أي محتوى مخالف لمراجعته وإزالته فوراً.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#e7e9ec] bg-[#fafbfb] p-5 dark:border-[#343434] dark:bg-[#202020]">
+              <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white">
+                <Sparkles className="h-5 w-5 text-[#078b43]" />
+                7. المساعد الذكي (AI Assistant)
+              </h2>
+              <p className="mt-2 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
+                عند استخدام المساعد الذكي للاستفسار عن الهواتف أو الأسعار، يُرسل نص سؤالك لمزود خدمة الذكاء الاصطناعي لتوليد الإجابة. يُرجى عدم إدخال بيانات شخصية حساسة (مثل الرقم القومي أو كلمات المرور أو بيانات البطاقات البنكية) في استفسارات المساعد الذكي.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#e7e9ec] bg-[#fafbfb] p-5 dark:border-[#343434] dark:bg-[#202020]">
+              <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white">
+                <Store className="h-5 w-5 text-[#078b43]" />
+                8. خصوصية المتاجر والطلبات
+              </h2>
+              <p className="mt-2 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
+                تظهر بيانات المتجر العامة للمشترين. عند إتمام طلب عبر السلة، يطلع التاجر على بيانات التوصيل الضرورية فقط (الاسم، الهاتف، العنوان) ويُحظر استخدامها للتسويق أو مشاركتها مع طرف ثالث تحت طائلة إيقاف السلة أو تعليق المتجر. يُحتفظ بسجل الطلبات لمدة لا تقل عن سنة لأغراض الضمان وحل النزاعات.
+              </p>
             </div>
           </section>
 
-          {/* 9. تخزين البيانات وأمانها */}
-          <section className="mt-8">
-            <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white sm:text-lg">
-              <Lock className="h-5 w-5 text-[#078b43]" />
-              تخزين البيانات وأمانها
-            </h2>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              نولي أمان البيانات أولوية قصوى ونطبق إجراءات أمنية وفنية متقدمة لحماية معلومات المستخدمين:
-            </p>
-            <ul className="mt-2 list-disc pr-5 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              <li>
-                <strong>تشفير كامل للاتصالات:</strong> يتم نقل جميع البيانات بين التطبيق والمتصفح وخوادمنا والخدمات
-                السحابية عبر قنوات مشفرة وآمنة باستخدام بروتوكولات HTTPS/TLS الحديثة.
-              </li>
-              <li>
-                <strong>إدارة آمنة للجلسات:</strong> تتم معالجة بيانات المصادقة ورموز الدخول بواسطة Firebase Authentication
-                وفق أحدث معايير الأمان المعتمدة عالمياً.
-              </li>
-              <li>
-                <strong>الحد الأدنى للتخزين:</strong> نقوم بتخزين البيانات الضرورية فقط لتشغيل الحساب والخدمات داخل قواعد
-                بيانات محمية ومقيدة الوصول.
-              </li>
-              <li>
-                <strong>سياسات وصول صارمة:</strong> نطبق ضوابط وصول دقيقة تمنع أي وصول غير مصرح به لبيانات المستخدمين.
-              </li>
-            </ul>
-          </section>
-
-          {/* 10. خدمات الطرف الثالث */}
+          {/* 9. خدمات الطرف الثالث */}
           <section className="mt-8 rounded-2xl border border-[#e7e9ec] p-5 dark:border-[#343434] sm:p-6">
             <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white sm:text-lg">
               <Radio className="h-5 w-5 text-[#078b43]" />
-              خدمات الطرف الثالث
+              9. خدمات الطرف الثالث والبنية السحابية
             </h2>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              يستخدم سوق فون مجموعة من مزودي الخدمات الموثوقين لتقديم وظائف المصادقة، التخزين السحابي، التحليلات،
-              والإشعارات:
+            <p className="mt-2 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
+              نقل جميع البيانات يتم عبر قنوات مشفّرة (HTTPS/TLS)، ويصل كل مزود فقط للبيانات اللازمة لوظيفته:
             </p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
-                <strong className="text-xs font-black text-[#242628] dark:text-white">Firebase Authentication</strong>
-                <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
-                  لتسجيل الدخول الآمن وإدارة جلسات المستخدمين بما فيها Google Sign-In.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
-                <strong className="text-xs font-black text-[#242628] dark:text-white">
-                  Firebase Firestore & Storage
-                </strong>
-                <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
-                  لتخزين بيانات المستخدمين وتفضيلاتهم والملفات بشكل مؤمن ومقيد الوصول.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
-                <strong className="text-xs font-black text-[#242628] dark:text-white">Firebase Analytics</strong>
-                <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
-                  لقياس وتحليل التفاعل مع التطبيق وتحسين استقرار الخدمة وتجربة الاستخدام.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
-                <strong className="text-xs font-black text-[#242628] dark:text-white">
-                  Firebase Cloud Messaging (FCM)
-                </strong>
-                <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
-                  لإرسال إشعارات الحساب والرسائل الفورية والتحديثات إلى الجهاز.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
-                <strong className="text-xs font-black text-[#242628] dark:text-white">Supabase</strong>
-                <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
-                  لتقديم خدمات قاعدة البيانات والتخزين وواجهات API اللازمة لإدارة الإعلانات والمنصة.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
-                <strong className="text-xs font-black text-[#242628] dark:text-white">Start.io (StartApp)</strong>
-                <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
-                  بعد الموافقة وتأكيد بلوغ 18 سنة، لعرض وقياس إعلانات مخصصة. قد تجمع وتشارك عنوان IP ومعرّف الإعلانات
-                  ومعلومات الجهاز والموقع التقريبي والموقع الدقيق عند منح إذن الموقع، وتجمع بيانات تشخيص الأعطال.
-                  يمكنك الرفض دون فقد وظائف التطبيق وتغيير اختيارك من الإعدادات ← خصوصية الإعلانات.
-                  عند الرفض أو سحب الموافقة، تُعرض إعلانات عامة غير مخصصة (Non-Personalized Ads) مع إرسال عدم الموافقة إلى SDK دون تتبع شخصي.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
-                <strong className="text-xs font-black text-[#242628] dark:text-white">
-                  خصوصية إعلانات Start.io
-                </strong>
-                <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
-                  نحفظ اختيار الإعلانات وتوقيته على جهازك، ولا نعتبر تثبيت التطبيق موافقة.
-                  هذه الموافقة لا تشمل خدمات التحليلات الأخرى. راجع{' '}
-                  <a href="https://www.start.io/policy/privacy-policy/" target="_blank" rel="noopener noreferrer"
-                    className="underline">سياسة خصوصية Start.io</a>.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
-                <strong className="text-xs font-black text-[#242628] dark:text-white">Meta / Facebook App Events</strong>
-                <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
-                  لقياس أداء التطبيق والأحداث التحليلية وفق معايير الخصوصية المعتمدة.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
-                <strong className="text-xs font-black text-[#242628] dark:text-white">
-                  خدمات الخرائط (OpenStreetMap)
-                </strong>
-                <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
-                  لعرض الخرائط التفاعلية وتحديد المواقع الجغرافية بعد موافقة المستخدم.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
-                <strong className="text-xs font-black text-[#242628] dark:text-white">Firebase Cloud Functions</strong>
-                <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
-                  لمعالجة العمليات السحابية الخلفية المشفرة بأمان ودون تخزين بيانات إضافية.
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
-                <strong className="text-xs font-black text-[#242628] dark:text-white">Google AdSense</strong>
-                <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
-                  لعرض الإعلانات التلقائية وقياس فعاليتها على الموقع وفق معايير الخصوصية وملفات تعريف الارتباط لشركة Google.
-                </p>
-              </div>
+              {THIRD_PARTY_PROVIDERS.map((provider) => (
+                <div key={provider.name} className="rounded-xl border border-[#eceeed] p-3.5 dark:border-[#2f2f2f]">
+                  <strong className="text-xs font-black text-[#242628] dark:text-white">{provider.name}</strong>
+                  <p className="mt-1 text-[11px] leading-5 text-[#6b7175] dark:text-[#aeb4b7]">
+                    {provider.desc}{' '}
+                    {'link' in provider && provider.link ? (
+                      <a href={provider.link.href} target="_blank" rel="noopener noreferrer" className="font-bold text-[#078b43] underline dark:text-[#52d688]">
+                        {provider.link.label}
+                      </a>
+                    ) : null}
+                  </p>
+                </div>
+              ))}
             </div>
             <p className="mt-4 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
-              تصل هذه الخدمات فقط إلى البيانات الضرورية اللازمة لأداء مهامها وبموجب التزامات حماية بيانات مشددة. لمعرفة
-              المزيد حول كيفية معالجة Google للبيانات عبر خدمات شركائها، يرجى مراجعة{' '}
-              <a
-                href="https://policies.google.com/technologies/partner-sites"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-bold text-[#078b43] underline dark:text-[#52d688]"
-              >
+              لمعرفة كيفية معالجة Google للبيانات عبر خدمات شركائها راجع{' '}
+              <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold text-[#078b43] underline dark:text-[#52d688]">
                 <span>سياسة Google لخدمات الشركاء</span>
                 <ExternalLink className="h-3 w-3" />
-              </a>
-              .
+              </a>.
             </p>
           </section>
 
-          {/* 11. إعلانات Google AdSense وملفات تعريف الارتباط */}
+          {/* 10. Google AdSense & Cookies (AR + EN) */}
           <section className="mt-8 rounded-2xl border border-[#e7e9ec] bg-[#fafbfb] p-5 dark:border-[#343434] dark:bg-[#202020] sm:p-6">
             <h2 className="text-base font-black text-[#242628] dark:text-white sm:text-lg">
-              إعلانات Google AdSense وملفات تعريف الارتباط (Cookies)
+              10. إعلانات Google AdSense وملفات تعريف الارتباط (Cookies)
             </h2>
             <div className="mt-3 space-y-4 text-xs leading-6 text-[#565c60] dark:text-[#c7c7c7]">
-              <div>
-                <h3 className="font-bold text-[#242628] dark:text-white mb-1">إشعار الخصوصية للإعلانات (بالعربية):</h3>
-                <p>
-                  يستخدم موقع سوق فون خدمة Google AdSense لعرض الإعلانات. تستخدم شركة Google وشركاؤها ملفات تعريف الارتباط (Cookies) لخدمة الإعلانات للمستخدمين استناداً إلى زياراتهم السابقة لموقعنا أو لمواقع أخرى على شبكة الإنترنت. يمكن للمستخدمين اختيار تعطيل الإعلانات المخصصة عن طريق زيارة{' '}
-                  <a
-                    href="https://adssettings.google.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-bold text-[#078b43] underline dark:text-[#52d688]"
-                  >
-                    إعدادات إعلانات Google
-                  </a>{' '}
-                  أو عبر{' '}
-                  <a
-                    href="https://www.aboutads.info"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-bold text-[#078b43] underline dark:text-[#52d688]"
-                  >
-                    AboutAds.info
-                  </a>.
-                </p>
-              </div>
-
+              <p>
+                يستخدم موقع سوق فون خدمة Google AdSense لعرض الإعلانات. تستخدم شركة Google وشركاؤها ملفات تعريف الارتباط (Cookies) لعرض الإعلانات استناداً إلى زياراتك السابقة، ويمكنك تعطيل الإعلانات المخصصة عبر{' '}
+                <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer" className="font-bold text-[#078b43] underline dark:text-[#52d688]">إعدادات إعلانات Google</a>{' '}
+                أو <a href="https://www.aboutads.info" target="_blank" rel="noopener noreferrer" className="font-bold text-[#078b43] underline dark:text-[#52d688]">AboutAds.info</a>.
+              </p>
               <div dir="ltr" className="border-t border-[#eceeed] pt-3 text-left dark:border-[#2f2f2f]">
-                <h3 className="font-bold text-[#242628] dark:text-white mb-1">Google AdSense and Cookies Notice (English):</h3>
+                <strong className="mb-1 block text-[#242628] dark:text-white">Google AdSense and Cookies Notice (English):</strong>
                 <p>
-                  Souq Phone uses Google AdSense to serve advertisements. Google and its third-party partners use cookies to serve ads based on a user&apos;s prior visits to this website or other websites on the Internet. Users may opt out of personalized advertising by visiting{' '}
-                  <a
-                    href="https://adssettings.google.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-bold text-[#078b43] underline dark:text-[#52d688]"
-                  >
-                    Google Ads Settings
-                  </a>{' '}
-                  or{' '}
-                  <a
-                    href="https://www.aboutads.info"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-bold text-[#078b43] underline dark:text-[#52d688]"
-                  >
-                    AboutAds.info
-                  </a>.
+                  Souq Phone uses Google AdSense to serve advertisements. Google and its third-party partners use cookies to serve ads based on prior visits to this website or other websites. Users may opt out of personalized advertising at{' '}
+                  <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer" className="font-bold text-[#078b43] underline dark:text-[#52d688]">Google Ads Settings</a>{' '}
+                  or <a href="https://www.aboutads.info" target="_blank" rel="noopener noreferrer" className="font-bold text-[#078b43] underline dark:text-[#52d688]">AboutAds.info</a>.
                 </p>
               </div>
             </div>
           </section>
 
-          {/* 12. مشاركة البيانات */}
-          <section className="mt-8">
-            <h2 className="text-base font-black text-[#242628] dark:text-white sm:text-lg">مشاركة البيانات</h2>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              نؤكد المبادئ الثابتة التالية بشأن مشاركة البيانات:
-            </p>
-            <ul className="mt-2 list-disc pr-5 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              <li>
-                <strong>عدم البيع أو التأجير:</strong> لا نبيع أو نؤجر أو نشارك بيانات مستخدمي Google أو أي بيانات شخصية
-                مع أي جهة خارجية لأغراض تجارية أو تسويقية.
-              </li>
-              <li>
-                <strong>مزودو الخدمات المعتمدون:</strong> نشارك بيانات محدودة بالقدر الأدنى فقط مع مزودي البنية التحتية
-                الموثوقين (مثل الاستضافة وقواعد البيانات السحابية) بموجب اتفاقيات سرية وحماية بيانات ملزمة قانونياً.
-              </li>
-              <li>
-                <strong>الالتزام القانوني:</strong> لا نكشف عن البيانات إلا عندما نكون ملزمين قانوناً بموجب أمر قضائي
-                رسمي أو التزام تنظيمي سارٍ، وضمن أضيق نطاق يسمح به القانون.
-              </li>
-            </ul>
-          </section>
-
-          {/* 12. حقوق المستخدم وحذف البيانات */}
+          {/* 11. الاحتفاظ بالبيانات وحقوق المستخدم وحذف الحساب */}
           <section className="mt-8 rounded-2xl border border-[#e7e9ec] bg-[#fdfefe] p-5 dark:border-[#343434] dark:bg-[#1f1f1f] sm:p-6">
             <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white sm:text-lg">
               <Trash2 className="h-5 w-5 text-[#078b43]" />
-              حقوق المستخدم وحذف البيانات
+              11. حقوقك، مدد الاحتفاظ، وحذف الحساب نهائياً
             </h2>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              يتمتع جميع مستخدمي سوق فون بكامل الحقوق القانونية المتعلقة ببياناتهم الشخصية:
-            </p>
-            <div className="mt-3 space-y-2.5 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              <div className="flex items-start gap-2">
-                <span className="font-bold text-[#078b43]">1. حق الوصول:</span>
-                <span>طلب نسخة من بياناتك الشخصية المسجلة لدينا في أي وقت.</span>
-              </div>
-              <div className="flex items-start gap-2">
-                <span className="font-bold text-[#078b43]">2. حق التصحيح:</span>
-                <span>طلب تعديل أو تحديث أي معلومات شخصية غير دقيقة أو غير مكتملة.</span>
-              </div>
-              <div className="flex items-start gap-2">
-                <span className="font-bold text-[#078b43]">3. حق الحذف النهائي:</span>
-                <span>
-                  طلب إغلاق حسابك وحذف جميع بياناتك وإعلاناتك وصورك نهائياً من خوادمنا وقواعد بياناتنا.
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-5 rounded-xl border border-[#d6e5dd] bg-[#f4faf6] p-4 dark:border-[#224732] dark:bg-[#12281c]">
-              <p className="text-xs font-bold text-[#204930] dark:text-[#a2e8c2]">
-                كيفية تقديم طلب الحذف أو ممارسة حقوقك:
+            <ul className="mt-3 space-y-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="mt-1.5 h-4 w-4 shrink-0 text-[#078b43]" />
+                <span><strong>حقوقك:</strong> الوصول لبياناتك، تصحيحها، الاعتراض على معالجتها، سحب الموافقة، وحذف الحساب نهائياً (المنصة مخصصة لمن هم بعمر 18 عاماً فأكثر).</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Database className="mt-1.5 h-4 w-4 shrink-0 text-[#078b43]" />
+                <span><strong>ماذا يُحذف فوراً؟</strong> حساب المصادقة، الاسم، البريد، الهاتف، الصور الشخصية والغلاف، الإعلانات وصورها وملاحظاتها الصوتية، المحادثات، المفضلة، رموز الإشعارات، ملف مركز الصيانة، ومستندات التوثيق. بينما قد تُحفظ سجلات طلبات أطراف أخرى أو التدقيق القانوني مجهولة الهوية فقط.</span>
+              </li>
+            </ul>
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#d6e5dd] bg-[#f4faf6] p-4 dark:border-[#224732] dark:bg-[#12281c]">
+              <p className="flex-1 text-xs leading-6 text-[#204930] dark:text-[#c2eed6]">
+                يمكنك حذف حسابك فوراً من داخل التطبيق (<strong>الإعدادات ← حذف الحساب نهائياً</strong>) أو مباشرة عبر الويب:
               </p>
-              <p className="mt-1 text-xs leading-6 text-[#355c45] dark:text-[#c2eed6]">
-                لممارسة أي من حقوقك أو لطلب حذف حسابك وبياناتك فوراً، استخدم خيار حذف الحساب من داخل التطبيق
-                (الإعدادات ← حذف الحساب). سنقوم بتنفيذ طلبك وإتمام عملية الحذف بأسرع وقت.
-              </p>
+              <Link
+                href="/delete-account"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#078b43] px-4 py-2 text-xs font-black text-white transition hover:bg-[#06783a]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>صفحة حذف الحساب نهائياً</span>
+              </Link>
             </div>
           </section>
 
-          {/* 13. الامتثال لسياسات Google OAuth والتحقق */}
-          <section className="mt-8">
-            <h2 className="text-base font-black text-[#242628] dark:text-white sm:text-lg">
-              الامتثال لسياسات Google OAuth والتحقق
-            </h2>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              نؤكد أن تطبيق &quot;سوق فون&quot; وموقع souqphone.com يلتزمان بطلب الحد الأدنى من الأذونات والصلاحيات اللازمة لتشغيل
-              خدمة تسجيل الدخول الآمن، وأن استخدام أي بيانات يتم الحصول عليها من Google يقتصر بدقة على الأغراض المصرح
-              بها والموضحة في هذه السياسة.
-            </p>
-            <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              هذه الصفحة متاحة دائماً للاطلاع العام وتُعتمد كمرجع رسمي أثناء عمليات المراجعة والتحقق الخاصة بـ Google
-              OAuth Verification.
-            </p>
-          </section>
-
-          {/* 14. معلومات التواصل */}
+          {/* 12. التواصل */}
           <section className="mt-8 border-t border-[#eceeed] pt-6 dark:border-[#2e2e2e]">
             <h2 className="flex items-center gap-2 text-base font-black text-[#242628] dark:text-white sm:text-lg">
               <Mail className="h-5 w-5 text-[#078b43]" />
-              معلومات التواصل
+              12. التواصل والامتثال
             </h2>
             <p className="mt-2 text-sm leading-7 text-[#565c60] dark:text-[#c7c7c7]">
-              لأي استفسارات بخصوص سياسة الخصوصية، أو ممارسة حقوقك في البيانات، أو أي استفسار يتعلق بالامتثال والأمان،
-              يمكنك استخدام قنوات الدعم المتاحة داخل التطبيق.
+              لأي استفسارات حول سياسة الخصوصية أو حقوق بياناتك أو التحقق من Google OAuth، تواصل معنا مباشرة:
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-bold">
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#dfe6e2] bg-white px-4 py-2.5 text-[#4f555a] transition-colors hover:bg-[#f5f7f6] dark:border-[#353535] dark:bg-[#202020] dark:text-[#d0d0d0] dark:hover:bg-[#272727]"
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-bold">
+              <a
+                href="mailto:support@souqphone.com"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#078b43] px-4 py-2.5 text-white transition hover:bg-[#06783a]"
               >
+                <Mail className="h-4 w-4" />
+                <span dir="ltr">support@souqphone.com</span>
+              </a>
+              <Link href="/contact" className="inline-flex items-center gap-2 rounded-xl border border-[#dfe6e2] bg-white px-4 py-2.5 text-[#4f555a] transition hover:bg-[#f5f7f6] dark:border-[#353535] dark:bg-[#202020] dark:text-[#d0d0d0]">
+                <span>صفحة اتصل بنا</span>
+              </Link>
+              <Link href="/terms" className="inline-flex items-center gap-2 rounded-xl border border-[#dfe6e2] bg-white px-4 py-2.5 text-[#4f555a] transition hover:bg-[#f5f7f6] dark:border-[#353535] dark:bg-[#202020] dark:text-[#d0d0d0]">
+                <span>الشروط والأحكام</span>
+              </Link>
+              <Link href="/" className="inline-flex items-center gap-2 rounded-xl border border-[#dfe6e2] bg-white px-4 py-2.5 text-[#4f555a] transition hover:bg-[#f5f7f6] dark:border-[#353535] dark:bg-[#202020] dark:text-[#d0d0d0]">
                 <span>العودة إلى سوق فون</span>
                 <ArrowRight className="h-4 w-4 rotate-180" />
               </Link>
             </div>
           </section>
-
-          {/* 15. تاريخ آخر تحديث */}
-          <div className="mt-8 border-t border-[#eceeed] pt-4 text-xs text-[#8c9499] dark:border-[#2e2e2e] dark:text-[#80868b]">
-            <p>آخر تحديث: 24 سبتمبر 2026</p>
-          </div>
         </article>
       </div>
     </main>
