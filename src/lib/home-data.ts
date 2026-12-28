@@ -11,6 +11,14 @@ import {
 import { isSaudiMarketLocation } from '@/lib/market-config';
 import type { SupportedCountry } from '@/lib/request-country';
 import { supabase } from '@/lib/supabase';
+import {
+  getCachedActiveCategories,
+  getCachedActivePinnedAds,
+  getCachedFeedCinematicAds,
+  getCachedHomeBanners,
+  getCachedHomeCustomSectionsValue,
+  getOrLoadTtlCache,
+} from '@/lib/worker-ttl-cache';
 
 export type HomeProduct = ProductCardProps['product'];
 
@@ -261,36 +269,15 @@ async function fetchHomeFeedUncached(country: SupportedCountry): Promise<HomeFee
       .order('views_count', { ascending: false })
       .order('position', { referencedTable: 'product_images', ascending: true })
       .limit(isSaudi ? 10 : 16),
-    supabase
-      .from('categories')
-      .select('id, name, icon_url, display_order')
-      .eq('is_active', true)
-      .order('display_order', { ascending: true }),
-    supabase.rpc('get_active_pinned_ads', { p_limit: 10 }),
-    supabase
-      .from('v_public_feed_cinematic_ads')
-      .select('id, title, subtitle, image_url, action_type, action_data, advertiser_name, frequency_interval, sort_order, country_code')
-      .or(`country_code.eq.${country},country_code.eq.ALL`)
-      .order('sort_order', { ascending: true })
-      .limit(6),
+    getCachedActiveCategories().then((data) => ({ data, error: null })),
+    getCachedActivePinnedAds<Omit<HomePinnedAd, 'product'>>(10).then((data) => ({ data, error: null })),
+    getCachedFeedCinematicAds<CinematicAd>(country, 6).then((data) => ({ data, error: null })),
     storeProductsQuery
       .order('created_at', { ascending: false })
       .order('position', { referencedTable: 'product_images', ascending: true })
       .limit(isSaudi ? 10 : 16),
-    supabase
-      .from('app_banners')
-      .select('id, title, subtitle, image_url, link_url')
-      .eq('placement', 'home_top')
-      .eq('country_code', country)
-      .not('image_url', 'is', null)
-      .neq('image_url', '')
-      .order('sort_order', { ascending: true })
-      .limit(10),
-    supabase
-      .from('app_settings')
-      .select('value')
-      .eq('key', 'home_custom_sections')
-      .maybeSingle(),
+    getCachedHomeBanners(country).then((data) => ({ data, error: null })),
+    getCachedHomeCustomSectionsValue().then((value) => ({ data: { value }, error: null })),
     isSaudi
       ? Promise.resolve({ count: 0, error: null })
       : supabase
@@ -303,12 +290,6 @@ async function fetchHomeFeedUncached(country: SupportedCountry): Promise<HomeFee
   }
   if (trendingResult.error) {
     console.error('[home] Could not load trending products:', trendingResult.error.message);
-  }
-  if (categoriesResult.error) {
-    console.error('[home] Could not load categories:', categoriesResult.error.message);
-  }
-  if (pinnedAdsResult.error) {
-    console.error('[home] Could not load pinned ads:', pinnedAdsResult.error.message);
   }
 
   const latestProducts = ((latestResult.data ?? []) as HomeProduct[])
@@ -488,7 +469,12 @@ async function fetchHomeFeedUncached(country: SupportedCountry): Promise<HomeFee
  * slashing Supabase load & TTFB by >95%.
  */
 export const getCachedHomeData = unstable_cache(
-  async (country: SupportedCountry) => fetchHomeFeedUncached(country),
+  async (country: SupportedCountry) =>
+    getOrLoadTtlCache(
+      `home_feed:${country}`,
+      10 * 60_000,
+      () => fetchHomeFeedUncached(country),
+    ),
   ['souqphone-home-feed-v4'],
   { revalidate: 600, tags: ['home-feed'] },
 );

@@ -45,6 +45,7 @@ import { absoluteUrl, productConditionUrl } from '@/lib/seo';
 import { buildMobilesLandingPath, EGYPT_GOVERNORATES, isKnownSeoBrand, isKnownSeoLocation } from '@/lib/seo-content';
 import { supabase } from '@/lib/supabase';
 import { formatWhatsAppNumber, visibleSellerContacts } from '@/lib/seller-contact';
+import { findCachedOfficialMarketPrices } from '@/lib/worker-ttl-cache';
 
 export const revalidate = 60;
 
@@ -168,11 +169,7 @@ export default async function ProductPage({ params }: Props) {
             .limit(15)
         : Promise.resolve({ data: [] }),
       !isSaudiForQuery && rawModelToken.length >= 2
-        ? supabase
-            .from('phone_market_prices')
-            .select('model_name,market_price')
-            .ilike('model_name', `%${rawModelToken}%`)
-            .limit(5)
+        ? findCachedOfficialMarketPrices(rawModelToken, 5).then((rows) => ({ data: rows }))
         : Promise.resolve({ data: [] }),
     ]);
 

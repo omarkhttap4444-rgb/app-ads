@@ -23,17 +23,18 @@ import {
   isKnownSeoLocation,
   SEO_BRANDS,
 } from '@/lib/seo-content';
+import {
+  getCachedActiveCategories,
+  getCachedBrandLocationCount,
+  getCachedFeedCinematicAds,
+} from '@/lib/worker-ttl-cache';
 
 const productSelection = 'id, name, price, location, condition, slug, created_at, views_count, likes_count, comments_count, is_negotiable, is_sold, product_images(image_url,position), specifications';
 const PAGE_SIZE = 24;
 
-const getActiveCategories = cache(() =>
-  supabase
-    .from('categories')
-    .select('id, name, icon_url, display_order')
-    .eq('is_active', true)
-    .order('display_order', { ascending: true }),
-);
+const getActiveCategories = cache(async () => ({
+  data: await getCachedActiveCategories(),
+}));
 
 type Product = ProductCardProps['product'];
 type SmartSearchRow = { id: string };
@@ -123,13 +124,7 @@ const QUALIFYING_THRESHOLD = 3;
 const isBrandLocationQualifying = cache(async (brand: string, location: string): Promise<number> => {
   if (!brand || !location) return 0;
   if (!isKnownSeoBrand(brand) || !isKnownSeoLocation(location, 'EG')) return 0;
-  const { count } = await supabase
-    .from('products')
-    .select('id', { count: 'exact', head: true })
-    .eq('is_sold', false)
-    .eq('specifications->>brand', brand)
-    .ilike('location', `${location}%`);
-  return count ?? 0;
+  return getCachedBrandLocationCount(brand, location);
 });
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
@@ -347,13 +342,10 @@ export default async function MobilesPage(props: Props) {
     return isSaudi ? isSaudiLoc : !isSaudiLoc;
   });
 
-  const { data: feedCinematicAdsRaw } = await supabase
-    .from('v_public_feed_cinematic_ads')
-    .select('id, title, subtitle, image_url, action_type, action_data, advertiser_name, frequency_interval, sort_order, country_code')
-    .or(`country_code.eq.${selectedCountry},country_code.eq.ALL`)
-    .order('sort_order', { ascending: true })
-    .limit(3);
-  const feedCinematicAds = (feedCinematicAdsRaw as CinematicAd[] | null) ?? [];
+  const feedCinematicAds = await getCachedFeedCinematicAds<CinematicAd>(
+    selectedCountry,
+    3,
+  );
 
   const hasFilters = q || condition || location || sort || category || brand;
   const countryName = selectedCountry === 'SA' ? 'السعودية' : 'مصر';

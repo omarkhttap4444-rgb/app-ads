@@ -21,6 +21,13 @@ const BLOCKED_SCRAPER_BOTS = [
   'DataForSeoBot',
   'YandexBot',
   'Sogou',
+  'PerplexityBot',
+  'OAI-SearchBot',
+  'Diffbot',
+  'Scrapy',
+  'Barkrowler',
+  'SeznamBot',
+  'Applebot-Extended',
 ] as const;
 
 export default function robots(): MetadataRoute.Robots {
@@ -43,6 +50,9 @@ export default function robots(): MetadataRoute.Robots {
           '/mobiles/add',
           '/mobiles?*q=*',
           '/mobiles?*sort=*',
+          '/mobiles?*condition=*',
+          '/mobiles?*page=*',
+          '/maintenance?*q=*',
           ...(SAUDI_MARKET_ENABLED ? [] : ['/mobiles?*country=SA*']),
         ],
       },

@@ -76,9 +76,11 @@ const worker = {
       // Cloudflare caches.default refuses custom Vary headers (such as Next.js `Vary: rsc, ...`).
       // Safe to normalize here because requests carrying RSC/Next-Router headers already bypassed cache above.
       cacheHeaders.set('Vary', 'Accept-Encoding');
+      const effectiveTtl = originResponse.status === 404 ? 300 : decision.ttlSeconds;
+      const effectiveSwr = originResponse.status === 404 ? 60 : decision.staleWhileRevalidateSeconds;
       cacheHeaders.set(
         'Cache-Control',
-        `public, max-age=0, s-maxage=${decision.ttlSeconds}, stale-while-revalidate=${decision.staleWhileRevalidateSeconds}`,
+        `public, max-age=0, s-maxage=${effectiveTtl}, stale-while-revalidate=${effectiveSwr}`,
       );
       cacheHeaders.set('X-Souq-Edge-Cache', 'HIT');
 
