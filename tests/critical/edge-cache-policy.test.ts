@@ -25,38 +25,43 @@ function check(urlStr: string, overrides: Partial<Parameters<typeof evaluateEdge
 test('allows public anonymous pages and sitemaps with safe TTLs', () => {
   assert.deepEqual(check('https://souqphone.com/'), {
     cacheable: true,
-    ttlSeconds: 900,
-    staleWhileRevalidateSeconds: 1800,
+    ttlSeconds: 3600,
+    staleWhileRevalidateSeconds: 3600,
   });
   assert.deepEqual(check('https://souqphone.com/mobiles/iphone-15-pro-max'), {
     cacheable: true,
-    ttlSeconds: 7200,
-    staleWhileRevalidateSeconds: 3600,
+    ttlSeconds: 21600,
+    staleWhileRevalidateSeconds: 7200,
   });
   assert.deepEqual(check('https://souqphone.com/mobiles?brand=Apple&location=%D8%A7%D9%84%D9%82%D8%A7%D9%87%D8%B1%D8%A9'), {
     cacheable: true,
-    ttlSeconds: 1800,
-    staleWhileRevalidateSeconds: 1800,
+    ttlSeconds: 7200,
+    staleWhileRevalidateSeconds: 3600,
   });
   assert.deepEqual(check('https://souqphone.com/store/user-123'), {
     cacheable: true,
-    ttlSeconds: 3600,
-    staleWhileRevalidateSeconds: 1800,
+    ttlSeconds: 14400,
+    staleWhileRevalidateSeconds: 3600,
   });
   assert.deepEqual(check('https://souqphone.com/maintenance?area=%D8%A7%D9%84%D9%85%D8%B9%D8%A7%D8%AF%D9%8A'), {
     cacheable: true,
-    ttlSeconds: 3600,
-    staleWhileRevalidateSeconds: 1800,
+    ttlSeconds: 14400,
+    staleWhileRevalidateSeconds: 3600,
   });
   assert.deepEqual(check('https://souqphone.com/sitemaps/collections.xml'), {
     cacheable: true,
-    ttlSeconds: 21600,
-    staleWhileRevalidateSeconds: 3600,
+    ttlSeconds: 43200,
+    staleWhileRevalidateSeconds: 7200,
+  });
+  assert.deepEqual(check('https://souqphone.com/robots.txt'), {
+    cacheable: true,
+    ttlSeconds: 43200,
+    staleWhileRevalidateSeconds: 7200,
   });
   assert.deepEqual(check('https://souqphone.com/delete-account'), {
     cacheable: true,
-    ttlSeconds: 7200,
-    staleWhileRevalidateSeconds: 3600,
+    ttlSeconds: 43200,
+    staleWhileRevalidateSeconds: 7200,
   });
 });
 

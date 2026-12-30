@@ -53,7 +53,7 @@ export type CachedCategory = {
 };
 
 export async function getCachedActiveCategories(): Promise<CachedCategory[]> {
-  return getOrLoadTtlCache('categories:active', 30 * 60_000, async () => {
+  return getOrLoadTtlCache('categories:active', 4 * 60 * 60_000, async () => {
     const { data, error } = await supabase
       .from('categories')
       .select('id, name, icon_url, display_order')
@@ -73,7 +73,7 @@ export type CachedMarketPriceRow = {
 };
 
 export async function getCachedPhoneMarketPrices(): Promise<CachedMarketPriceRow[]> {
-  return getOrLoadTtlCache('phone_market_prices:all', 6 * 60 * 60_000, async () => {
+  return getOrLoadTtlCache('phone_market_prices:all', 12 * 60 * 60_000, async () => {
     const { data, error } = await supabase
       .from('phone_market_prices')
       .select('model_name, market_price')
@@ -110,7 +110,7 @@ export async function getCachedFeedCinematicAds<T = Record<string, unknown>>(
 ): Promise<T[]> {
   const all = await getOrLoadTtlCache<T[]>(
     `cinematic_ads:${country}`,
-    15 * 60_000,
+    60 * 60_000,
     async () => {
       const { data, error } = await supabase
         .from('v_public_feed_cinematic_ads')
@@ -133,7 +133,7 @@ export async function getCachedFeedCinematicAds<T = Record<string, unknown>>(
 export async function getCachedActivePinnedAds<T = Record<string, unknown>>(
   limit = 10,
 ): Promise<T[]> {
-  const all = await getOrLoadTtlCache<T[]>('pinned_ads:active', 10 * 60_000, async () => {
+  const all = await getOrLoadTtlCache<T[]>('pinned_ads:active', 60 * 60_000, async () => {
     const { data, error } = await supabase.rpc('get_active_pinned_ads', { p_limit: 12 });
     if (error) {
       console.error('[worker-cache] pinned ads load failed:', error.message);
@@ -147,7 +147,7 @@ export async function getCachedActivePinnedAds<T = Record<string, unknown>>(
 export async function getCachedHomeBanners(
   country: string,
 ): Promise<Array<Record<string, unknown>>> {
-  return getOrLoadTtlCache(`home_banners:${country}`, 15 * 60_000, async () => {
+  return getOrLoadTtlCache(`home_banners:${country}`, 60 * 60_000, async () => {
     const { data, error } = await supabase
       .from('app_banners')
       .select('id, title, subtitle, image_url, link_url')
@@ -166,7 +166,7 @@ export async function getCachedHomeBanners(
 }
 
 export async function getCachedHomeCustomSectionsValue(): Promise<unknown> {
-  return getOrLoadTtlCache('app_settings:home_custom_sections', 15 * 60_000, async () => {
+  return getOrLoadTtlCache('app_settings:home_custom_sections', 60 * 60_000, async () => {
     const { data, error } = await supabase
       .from('app_settings')
       .select('value')
@@ -194,7 +194,7 @@ export async function getCachedBrandLocationCount(
   if (!brand || !location) return 0;
   const counts = await getOrLoadTtlCache<Map<string, number>>(
     'seo:brand_location_counts:EG',
-    30 * 60_000,
+    3 * 60 * 60_000,
     async () => {
       const map = new Map<string, number>();
       const pageSize = 1000;

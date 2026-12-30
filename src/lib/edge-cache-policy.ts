@@ -126,52 +126,52 @@ export function evaluateEdgeCacheRequest(params: {
     }
   }
 
-  // Sitemaps & robots: high bot volume, safe 6h cache
-  if (pathname === '/sitemap.xml' || pathname.startsWith('/sitemaps/')) {
-    return { cacheable: true, ttlSeconds: 21600, staleWhileRevalidateSeconds: 3600 };
+  // Sitemaps & robots: high bot volume, safe 12h cache
+  if (pathname === '/sitemap.xml' || pathname === '/robots.txt' || pathname.startsWith('/sitemaps/')) {
+    return { cacheable: true, ttlSeconds: 43200, staleWhileRevalidateSeconds: 7200 };
   }
 
-  // Homepage
+  // Homepage (1h edge cache + 1h SWR)
   if (pathname === '/') {
     if (cleanUrl.search) {
       return { cacheable: false, reason: 'home_with_query' };
     }
-    return { cacheable: true, ttlSeconds: 900, staleWhileRevalidateSeconds: 1800 };
+    return { cacheable: true, ttlSeconds: 3600, staleWhileRevalidateSeconds: 3600 };
   }
 
-  // Product detail pages (/mobiles/<slug>)
+  // Product detail pages (/mobiles/<slug>) (6h edge cache + 2h SWR)
   if (pathname.startsWith('/mobiles/') && pathname !== '/mobiles/add') {
     if (cleanUrl.search) {
       return { cacheable: false, reason: 'product_with_query' };
     }
-    return { cacheable: true, ttlSeconds: 7200, staleWhileRevalidateSeconds: 3600 };
+    return { cacheable: true, ttlSeconds: 21600, staleWhileRevalidateSeconds: 7200 };
   }
 
-  // Mobiles catalog & SEO facet landings (skip arbitrary free-text search `q=`)
+  // Mobiles catalog & SEO facet landings (skip arbitrary free-text search `q=`) (2h edge cache)
   if (pathname === '/mobiles') {
     if (cleanUrl.searchParams.has('q') || cleanUrl.searchParams.has('search')) {
       return { cacheable: false, reason: 'free_text_search' };
     }
-    return { cacheable: true, ttlSeconds: 1800, staleWhileRevalidateSeconds: 1800 };
+    return { cacheable: true, ttlSeconds: 7200, staleWhileRevalidateSeconds: 3600 };
   }
 
-  // Stores directory & public store profiles
+  // Stores directory & public store profiles (4h edge cache)
   if (pathname === '/stores' || pathname.startsWith('/store/')) {
-    return { cacheable: true, ttlSeconds: 3600, staleWhileRevalidateSeconds: 1800 };
+    return { cacheable: true, ttlSeconds: 14400, staleWhileRevalidateSeconds: 3600 };
   }
 
-  // Maintenance directory & center profiles (skip arbitrary free-text search `q=`)
+  // Maintenance directory & center profiles (skip arbitrary free-text search `q=`) (4h edge cache)
   if (pathname === '/maintenance' || pathname.startsWith('/maintenance/')) {
     if (cleanUrl.searchParams.has('q') || cleanUrl.searchParams.has('search')) {
       return { cacheable: false, reason: 'free_text_search' };
     }
-    return { cacheable: true, ttlSeconds: 3600, staleWhileRevalidateSeconds: 1800 };
+    return { cacheable: true, ttlSeconds: 14400, staleWhileRevalidateSeconds: 3600 };
   }
 
-  // Static informational & help pages
+  // Static informational, legal & help pages (12h edge cache)
   for (const prefix of STATIC_PUBLIC_PREFIXES) {
     if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
-      return { cacheable: true, ttlSeconds: 7200, staleWhileRevalidateSeconds: 3600 };
+      return { cacheable: true, ttlSeconds: 43200, staleWhileRevalidateSeconds: 7200 };
     }
   }
 
@@ -190,9 +190,10 @@ export function isCacheableEdgeResponse(params: {
   if (params.status === 404) {
     return ct.includes('text/html');
   }
-  const isHtmlOrXml =
+  const isHtmlXmlOrTxt =
     ct.includes('text/html') ||
     ct.includes('application/xml') ||
-    ct.includes('text/xml');
-  return isHtmlOrXml;
+    ct.includes('text/xml') ||
+    ct.includes('text/plain');
+  return isHtmlXmlOrTxt;
 }

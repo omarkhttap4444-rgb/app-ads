@@ -472,9 +472,9 @@ export const getCachedHomeData = unstable_cache(
   async (country: SupportedCountry) =>
     getOrLoadTtlCache(
       `home_feed:${country}`,
-      10 * 60_000,
+      60 * 60_000,
       () => fetchHomeFeedUncached(country),
     ),
   ['souqphone-home-feed-v4'],
-  { revalidate: 600, tags: ['home-feed'] },
+  { revalidate: 3600, tags: ['home-feed'] },
 );
